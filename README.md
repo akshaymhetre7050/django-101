@@ -104,8 +104,10 @@ django-101/
 │   ├── models.py
 │   ├── serializers.py
 │   ├── services.py         # Business logic (shared by API + shop)
+│   ├── review_services.py  # Review business logic (ReviewService)
 │   ├── views.py            # DRF ViewSets (JSON API)
 │   ├── web_views.py        # Template views (/shop/)
+│   ├── web_views_reviews.py # Shop review views (/shop/items/<id>/review/...)
 │   ├── forms.py            # HTML forms
 │   ├── urls_web.py         # /shop/ routes
 │   ├── templates/catalog/  # Shop pages
@@ -189,7 +191,7 @@ python manage.py migrate
 
 ## 6. Step 3: Django Admin
 
-**`catalog/admin.py`** — register `Item` and `Category`.
+**`catalog/admin.py`** — register `Item`, `Category` and `Review`. Reviews have their own list (filter by rating or item, search by item name or user email) and are also edited inline on each item's page.
 
 ```bash
 python manage.py createsuperuser   # use email as login
@@ -250,10 +252,11 @@ pytest tests/ -v
 
 **`Category` model** + `Item.category` ForeignKey (nullable).
 
-Business rules in **`catalog/services.py`**:
+Business rules in **`catalog/services.py`** (reviews in **`catalog/review_services.py`**):
 - Duplicate category name → **409** `CATEGORY_NAME_EXISTS`
 - Delete category with items → **409** `CATEGORY_IN_USE`
 - Invalid `category_id` on item → **404** `CATEGORY_NOT_FOUND`
+- Duplicate review by the same user → **409** `REVIEW_EXISTS`; changing someone else's review → **403** `REVIEW_NOT_OWNER`; rating outside 1-5 → **422** `INVALID_RATING`; comment not text or over 2000 characters → **422** `INVALID_COMMENT`
 
 ---
 
@@ -375,6 +378,10 @@ Local `runserver` still uses SQLite (`db.sqlite3`).
 ## 17. Step 14: Service layer tests
 
 **`tests/test_services.py`** — unit tests for `CategoryService` and `ItemService` without HTTP.
+
+**`tests/test_reviews_services.py`** — unit tests for `ReviewService` in `catalog/review_services.py` (create / update / delete with owner checks, duplicate, rating and comment errors, rating summary).
+
+**`tests/test_seed_catalog.py`** — tests for the `seed_catalog` management command (idempotency, uncategorised items, duplicate names).
 
 **Laravel parallel:** testing service classes / actions directly.
 

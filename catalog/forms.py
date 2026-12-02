@@ -4,9 +4,23 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
-from catalog.models import Category, Item
+from catalog.models import (
+    RATING_MAX,
+    RATING_MIN,
+    REVIEW_COMMENT_MAX_LENGTH,
+    Category,
+    Item,
+    Review,
+)
 
 User = get_user_model()
+
+# Choices derived from the model bounds (DT-2: rating 1-5), so the form and the model
+# cannot drift apart.
+RATING_CHOICES = [
+    (value, f"{value} star{'s' if value > 1 else ''}")
+    for value in range(RATING_MIN, RATING_MAX + 1)
+]
 
 
 class EmailAuthenticationForm(AuthenticationForm):
@@ -57,3 +71,26 @@ class ItemForm(forms.ModelForm):
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
         }
+
+
+class ReviewForm(forms.Form):
+    """Create/edit the logged-in user's review of an item (saved via ReviewService)."""
+
+    rating = forms.TypedChoiceField(
+        label="Rating",
+        choices=[("", "Select a rating"), *RATING_CHOICES],
+        coerce=int,
+    )
+    comment = forms.CharField(
+        label="Comment",
+        required=False,
+        max_length=REVIEW_COMMENT_MAX_LENGTH,
+        widget=forms.Textarea(attrs={"rows": 4}),
+    )
+
+    @staticmethod
+    def initial_from(review: Review | None) -> dict[str, object]:
+        """Return form initial data for an existing review, or {} when there is none."""
+        if review is None:
+            return {}
+        return {"rating": review.rating, "comment": review.comment}
