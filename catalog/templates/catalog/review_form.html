@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<section class="panel narrow">
+  <p class="eyebrow"><a href="{% url 'shop-item-detail' item.pk %}">← Back to {{ item.name }}</a></p>
+  <h1>{{ page_title }}</h1>
+  <p class="muted">Session login required. Submits a normal HTML form with CSRF protection.</p>
+
+  {% url 'shop-item-detail' item.pk as item_url %}
+  {% include "catalog/_review_form.html" with cancel_url=item_url %}
+</section>
+{% endblock %}

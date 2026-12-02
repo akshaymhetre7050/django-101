@@ -10,8 +10,15 @@ from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DetailView, FormView, ListView, TemplateView
 
-from catalog.forms import EmailAuthenticationForm, ItemFilterForm, ItemForm, UserRegistrationForm
+from catalog.forms import (
+    EmailAuthenticationForm,
+    ItemFilterForm,
+    ItemForm,
+    ReviewForm,
+    UserRegistrationForm,
+)
 from catalog.models import Item
+from catalog.review_services import ReviewService
 from catalog.services import ItemService
 
 
@@ -77,6 +84,15 @@ class ItemDetailView(DetailView):
 
     def get_queryset(self):
         return Item.objects.select_related("category")
+
+    def get_context_data(self, **kwargs: object) -> dict[str, object]:
+        """Add the logged-in user's review and a review form (create or edit) for the page."""
+        context = super().get_context_data(**kwargs)
+        if self.request.user.is_authenticated:
+            user_review = ReviewService.get_user_review(self.object.pk, self.request.user.pk)
+            context["user_review"] = user_review
+            context["review_form"] = ReviewForm(initial=ReviewForm.initial_from(user_review))
+        return context
 
 
 class ItemCreateView(LoginRequiredMixin, CreateView):

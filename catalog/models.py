@@ -1,6 +1,17 @@
-"""Catalog models: categories and items."""
+"""Catalog models: categories, items and item reviews."""
 
+from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+
+# Star-rating bounds for Review.rating (DT-2: "rating 1-5"). Enforced both by
+# field validators (forms / full_clean) and by a database CHECK constraint.
+RATING_MIN = 1
+RATING_MAX = 5
+
+# Upper bound for a review comment (SEC-04 boundary check); shared by ReviewForm and
+# ReviewService. The model's TextField itself has no limit.
+REVIEW_COMMENT_MAX_LENGTH = 2000
 
 
 class Category(models.Model):
@@ -37,3 +48,41 @@ class Item(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+
+class Review(models.Model):
+    """A user's star rating and optional comment for one catalog item (DT-2 / DT-3).
+
+    Integrity rules are enforced at the database level so ratings stay trustworthy
+    even when rows are written outside the service layer:
+
+    - one review per user per item (``uniq_review_item_user``);
+    - ``rating`` between ``RATING_MIN`` and ``RATING_MAX`` (``review_rating_range``);
+    - deleting the item or the user deletes their reviews (``CASCADE``).
+    """
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="reviews")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reviews"
+    )
+    rating = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(RATING_MIN), MaxValueValidator(RATING_MAX)]
+    )
+    # Empty string rather than NULL for "no comment" (Django convention for text
+    # fields): avoids two representations of the same absence.
+    comment = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["item", "user"], name="uniq_review_item_user"),
+            models.CheckConstraint(
+                condition=models.Q(rating__gte=RATING_MIN, rating__lte=RATING_MAX),
+                name="review_rating_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Review({self.rating}) of item {self.item_id} by user {self.user_id}"

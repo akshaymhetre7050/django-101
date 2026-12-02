@@ -12,3 +12,8 @@ htmlcov/
 *.egg-info/
 .DS_Store
 .idea/
+.vscode/
+# Agentic SDLC Toolkit - local tooling, Claude settings and run reports (not committed)
+sdlc-toolkit/
+.claude/
+reports/

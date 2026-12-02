@@ -13,4 +13,21 @@
   </dl>
   <p class="muted">Same record as <a href="/items/{{ item.pk }}">GET /items/{{ item.pk }}</a> (JSON).</p>
 </article>
+
+<section class="panel" id="your-review">
+  <h2>Your review</h2>
+  {% if user.is_authenticated and user_review %}
+    {% url 'shop-review-edit' item.pk as review_action %}
+    {% include "catalog/_review_form.html" with form=review_form action=review_action submit_label="Update review" %}
+    <form method="post" action="{% url 'shop-review-delete' item.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="button secondary">Delete review</button>
+    </form>
+  {% elif user.is_authenticated %}
+    {% url 'shop-review-create' item.pk as review_action %}
+    {% include "catalog/_review_form.html" with form=review_form action=review_action submit_label="Submit review" %}
+  {% else %}
+    <p class="muted"><a href="{% url 'shop-login' %}?next={{ request.path|urlencode }}">Log in</a> to write a review.</p>
+  {% endif %}
+</section>
 {% endblock %}

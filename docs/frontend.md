@@ -60,11 +60,14 @@ path("shop/", include("catalog.urls_web")),
 | `/shop/items/` | `ItemListView` | Public | Browse/filter items (paginated) |
 | `/shop/items/<id>/` | `ItemDetailView` | Public | Single item page |
 | `/shop/items/new/` | `ItemCreateView` | Session login | Add item via HTML form |
+| `/shop/items/<id>/review/new/` | `ReviewCreateView` | Session login | Write a review (redirects to edit if already reviewed) |
+| `/shop/items/<id>/review/edit/` | `ReviewUpdateView` | Session login | Edit own review |
+| `/shop/items/<id>/review/delete/` | `ReviewDeleteView` | Session login, POST | Delete own review |
 | `/shop/register/` | `ShopRegisterView` | Public | Create account + auto-login |
 | `/shop/login/` | `ShopLoginView` | Public | Session login |
 | `/shop/logout/` | `ShopLogoutView` | POST | End session |
 
-Route names (for `{% url %}`): `shop-home`, `shop-item-list`, `shop-item-detail`, `shop-item-create`, `shop-register`, `shop-login`, `shop-logout`.
+Route names (for `{% url %}`): `shop-home`, `shop-item-list`, `shop-item-detail`, `shop-item-create`, `shop-review-create`, `shop-review-edit`, `shop-review-delete`, `shop-register`, `shop-login`, `shop-logout`.
 
 ---
 
@@ -77,6 +80,7 @@ django-101/
 ├── catalog/
 │   ├── urls_web.py               # /shop/ URLconf
 │   ├── web_views.py              # Template views (not DRF)
+│   ├── web_views_reviews.py      # Shop review views (create / edit / delete)
 │   ├── forms.py                  # HTML forms
 │   ├── static/catalog/
 │   │   └── style.css             # Shop styles
@@ -118,7 +122,7 @@ Example from the item list — loop over queryset in HTML:
 
 ### 2. Views (`catalog/web_views.py`)
 
-Class-based views map URLs to template + logic:
+Class-based views map URLs to template + logic. The review views (`ReviewCreateView`, `ReviewUpdateView`, `ReviewDeleteView`) live in `catalog/web_views_reviews.py`.
 
 | View | Base class | Role |
 |------|------------|------|
