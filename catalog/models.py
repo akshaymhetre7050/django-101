@@ -1,4 +1,4 @@
-"""Catalog models: categories, items and item reviews."""
+"""Catalog models: categories, items, item reviews and wishlists."""
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -86,3 +86,28 @@ class Review(models.Model):
 
     def __str__(self) -> str:
         return f"Review({self.rating}) of item {self.item_id} by user {self.user_id}"
+
+
+class WishlistItem(models.Model):
+    """One item saved to a shopper's wishlist (DT-19).
+
+    Integrity rules are enforced at the database level:
+
+    - one row per user per item (``uniq_wishlist_user_item``);
+    - deleting the item or the user deletes their wishlist rows (``CASCADE``).
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="wishlist_items"
+    )
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="wishlist_items")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "item"], name="uniq_wishlist_user_item"),
+        ]
+
+    def __str__(self) -> str:
+        return f"WishlistItem(item {self.item_id}) of user {self.user_id}"

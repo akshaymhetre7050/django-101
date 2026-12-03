@@ -63,11 +63,14 @@ path("shop/", include("catalog.urls_web")),
 | `/shop/items/<id>/review/new/` | `ReviewCreateView` | Session login | Write a review (redirects to edit if already reviewed) |
 | `/shop/items/<id>/review/edit/` | `ReviewUpdateView` | Session login | Edit own review |
 | `/shop/items/<id>/review/delete/` | `ReviewDeleteView` | Session login, POST | Delete own review |
+| `/shop/wishlist/` | `WishlistView` | Session login | "My wishlist" page |
+| `/shop/items/<id>/wishlist/add/` | `WishlistAddView` | Session login, POST | Save item to wishlist |
+| `/shop/items/<id>/wishlist/remove/` | `WishlistRemoveView` | Session login, POST | Remove item from wishlist |
 | `/shop/register/` | `ShopRegisterView` | Public | Create account + auto-login |
 | `/shop/login/` | `ShopLoginView` | Public | Session login |
 | `/shop/logout/` | `ShopLogoutView` | POST | End session |
 
-Route names (for `{% url %}`): `shop-home`, `shop-item-list`, `shop-item-detail`, `shop-item-create`, `shop-review-create`, `shop-review-edit`, `shop-review-delete`, `shop-register`, `shop-login`, `shop-logout`.
+Route names (for `{% url %}`): `shop-home`, `shop-item-list`, `shop-item-detail`, `shop-item-create`, `shop-review-create`, `shop-review-edit`, `shop-review-delete`, `shop-wishlist`, `shop-wishlist-add`, `shop-wishlist-remove`, `shop-register`, `shop-login`, `shop-logout`.
 
 ---
 
@@ -81,6 +84,8 @@ django-101/
 │   ├── urls_web.py               # /shop/ URLconf
 │   ├── web_views.py              # Template views (not DRF)
 │   ├── web_views_reviews.py      # Shop review views (create / edit / delete)
+│   ├── web_views_wishlist.py     # Shop wishlist views (list / add / remove)
+│   ├── wishlist_services.py      # Wishlist business logic
 │   ├── forms.py                  # HTML forms
 │   ├── static/catalog/
 │   │   └── style.css             # Shop styles
@@ -89,6 +94,7 @@ django-101/
 │       ├── item_list.html
 │       ├── item_detail.html
 │       ├── item_form.html
+│       ├── wishlist.html
 │       ├── login.html
 │       └── register.html
 └── config/
@@ -122,7 +128,7 @@ Example from the item list — loop over queryset in HTML:
 
 ### 2. Views (`catalog/web_views.py`)
 
-Class-based views map URLs to template + logic. The review views (`ReviewCreateView`, `ReviewUpdateView`, `ReviewDeleteView`) live in `catalog/web_views_reviews.py`.
+Class-based views map URLs to template + logic. The review views (`ReviewCreateView`, `ReviewUpdateView`, `ReviewDeleteView`) live in `catalog/web_views_reviews.py`. The wishlist views (`WishlistView`, `WishlistAddView`, `WishlistRemoveView`) live in `catalog/web_views_wishlist.py` and call `WishlistService`; add / remove are POST-only and accept a safe local `next` URL.
 
 | View | Base class | Role |
 |------|------------|------|
@@ -236,6 +242,7 @@ Shop pages are covered in **`tests/test_shop.py`** (pytest-django `Client`, not 
 - Create requires login; logged-in create works
 - Register creates user and session
 - Duplicate email shows form error
+- Wishlist (DT-19): `tests/test_shop_wishlist.py` (add / remove / list pages, auth, CSRF, `next`, query budget, admin) and `tests/test_wishlist_services.py` (service, constraint, cascades)
 
 ```bash
 pytest tests/test_shop.py -v

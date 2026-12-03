@@ -1,10 +1,11 @@
-"""Django Admin registration for the catalog app: categories, items and reviews (DT-4)."""
+"""Django Admin registration for the catalog app: categories, items, reviews (DT-4)
+and wishlist items (DT-19)."""
 
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 
-from catalog.models import Category, Item, Review
+from catalog.models import Category, Item, Review, WishlistItem
 
 
 @admin.register(Category)
@@ -67,3 +68,14 @@ class ReviewAdmin(admin.ModelAdmin):
     list_select_related = ("item", "user")
     raw_id_fields = ("item", "user")
     readonly_fields = ("created_at", "updated_at")
+
+
+@admin.register(WishlistItem)
+class WishlistItemAdmin(admin.ModelAdmin):
+    """Staff view of shoppers' wishlists: filter by date, search by user email / item name."""
+
+    list_display = ("user", "item", "created_at")
+    list_filter = ("created_at",)
+    search_fields = ("user__email", "item__name")
+    list_select_related = ("user", "item")
+    raw_id_fields = ("user", "item")

@@ -20,6 +20,7 @@ from catalog.forms import (
 from catalog.models import Item
 from catalog.review_services import ReviewService
 from catalog.services import ItemService
+from catalog.wishlist_services import WishlistService
 
 
 class ShopHomeView(TemplateView):
@@ -86,12 +87,15 @@ class ItemDetailView(DetailView):
         return Item.objects.select_related("category")
 
     def get_context_data(self, **kwargs: object) -> dict[str, object]:
-        """Add the logged-in user's review and a review form (create or edit) for the page."""
+        """Add the logged-in user's review, a review form (create or edit) and wishlist flag."""
         context = super().get_context_data(**kwargs)
         if self.request.user.is_authenticated:
             user_review = ReviewService.get_user_review(self.object.pk, self.request.user.pk)
             context["user_review"] = user_review
             context["review_form"] = ReviewForm(initial=ReviewForm.initial_from(user_review))
+            context["in_wishlist"] = WishlistService.is_in_wishlist(
+                self.request.user.pk, self.object.pk
+            )
         return context
 
 

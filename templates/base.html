@@ -14,6 +14,9 @@
       <nav class="nav">
         <a href="{% url 'shop-home' %}">Home</a>
         <a href="{% url 'shop-item-list' %}">Items</a>
+        {% if user.is_authenticated %}
+          <a href="{% url 'shop-wishlist' %}">Wishlist ({% if wishlist_count is not None %}{{ wishlist_count }}{% else %}{{ user.wishlist_items.count }}{% endif %})</a>
+        {% endif %}
         <a href="/items">API</a>
         <a href="/docs">API docs</a>
         <a href="/admin/">Admin</a>

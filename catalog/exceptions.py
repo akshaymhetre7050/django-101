@@ -73,6 +73,22 @@ class InvalidCommentError(APIException):
     default_code = "INVALID_COMMENT"
 
 
+class WishlistItemExistsError(APIException):
+    """The item is already in the user's wishlist."""
+
+    status_code = 409
+    default_detail = "Item is already in your wishlist"
+    default_code = "WISHLIST_ITEM_EXISTS"
+
+
+class WishlistItemNotFoundError(APIException):
+    """The item is not in the user's wishlist."""
+
+    status_code = 404
+    default_detail = "Item is not in your wishlist"
+    default_code = "WISHLIST_ITEM_NOT_FOUND"
+
+
 class UserEmailExistsError(APIException):
     status_code = 409
     default_detail = "User email already exists"

@@ -256,3 +256,15 @@ code {
     width: 100%;
   }
 }
+
+.wishlist-form {
+  margin-top: 1rem;
+}
+
+.wishlist-table td form {
+  margin: 0;
+}
+
+.wishlist-table .button {
+  padding: 0.35rem 0.8rem;
+}

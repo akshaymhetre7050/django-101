@@ -11,6 +11,13 @@
     <div><dt>Category</dt><dd>{{ item.category.name|default:"Uncategorized" }}</dd></div>
     <div><dt>Description</dt><dd>{{ item.description|default:"No description." }}</dd></div>
   </dl>
+  {% if user.is_authenticated %}
+    <form method="post" class="wishlist-form" action="{% if in_wishlist %}{% url 'shop-wishlist-remove' item.pk %}{% else %}{% url 'shop-wishlist-add' item.pk %}{% endif %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button type="submit" class="button{% if in_wishlist %} secondary{% endif %}">{% if in_wishlist %}Remove from wishlist{% else %}Add to wishlist{% endif %}</button>
+    </form>
+  {% endif %}
   <p class="muted">Same record as <a href="/items/{{ item.pk }}">GET /items/{{ item.pk }}</a> (JSON).</p>
 </article>
 
