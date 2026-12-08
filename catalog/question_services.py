@@ -2,6 +2,7 @@
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Page, Paginator
 from django.utils import timezone
 
 from catalog.exceptions import (
@@ -18,6 +19,10 @@ from catalog.models import (
     Question,
 )
 from catalog.services import ItemService
+
+# Questions per page on the item page and on My questions (DT-20, CR-003); same size as
+# the shop item list.
+QUESTIONS_PAGE_SIZE = 10
 
 
 class QuestionService:
@@ -89,30 +94,38 @@ class QuestionService:
             raise QuestionNotFoundError()
 
     @staticmethod
-    def list_for_item(item_id: int) -> list[Question]:
-        """Return the questions of one item, newest first, with author and answerer loaded.
+    def list_for_item(item_id: int, page: int | str | None = 1) -> Page:
+        """Return one page of the item's questions, newest first, with author and answerer
+        loaded.
 
-        Runs one query (``select_related``), whatever the number of questions. Does not
-        check that the item exists; callers load the item first.
+        A page holds at most QUESTIONS_PAGE_SIZE questions; an invalid or missing ``page``
+        gives the first page and an out-of-range one the last. Runs two queries (count +
+        page, ``select_related``), whatever the number of questions. Does not check that
+        the item exists; callers load the item first.
         """
         # "-id" breaks ties between questions asked within the same timestamp.
-        return list(
+        queryset = (
             Question.objects.filter(item_id=item_id)
             .select_related("author", "answered_by")
             .order_by("-created_at", "-id")
         )
+        return Paginator(queryset, QUESTIONS_PAGE_SIZE).get_page(page)
 
     @staticmethod
-    def list_for_user(user_id: int) -> list[Question]:
-        """Return the questions the user asked, newest first, with the item loaded.
+    def list_for_user(user_id: int, page: int | str | None = 1) -> Page:
+        """Return one page of the questions the user asked, newest first, with the item
+        loaded.
 
-        Runs one query (``select_related("item")``).
+        A page holds at most QUESTIONS_PAGE_SIZE questions; an invalid or missing ``page``
+        gives the first page and an out-of-range one the last. Runs two queries (count +
+        page, ``select_related("item")``), whatever the number of questions.
         """
-        return list(
+        queryset = (
             Question.objects.filter(author_id=user_id)
             .select_related("item")
             .order_by("-created_at", "-id")
         )
+        return Paginator(queryset, QUESTIONS_PAGE_SIZE).get_page(page)
 
     @staticmethod
     def _clean_text(

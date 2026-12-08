@@ -21,7 +21,7 @@ from catalog.exceptions import (
     QuestionNotOwnerError,
 )
 from catalog.models import Item, Question
-from catalog.question_services import QuestionService
+from catalog.question_services import QUESTIONS_PAGE_SIZE, QuestionService
 
 User = get_user_model()
 
@@ -225,8 +225,10 @@ def test_delete_removed_between_check_and_delete(item, author, monkeypatch):
         QuestionService.delete_question(question.pk, author.pk)
 
 
-def test_list_for_item_newest_first_one_query(item, author, staff, django_assert_num_queries):
-    """Only this item's questions, newest first, in one query including relations."""
+def test_list_for_item_newest_first_constant_queries(
+    item, author, staff, django_assert_num_queries
+):
+    """Only this item's questions, newest first, in two queries (count + page) with relations."""
     other_item = Item.objects.create(name="Saw", price=Decimal("5.00"))
     old = _ask(item, author, "Old question here")
     new = _ask(item, author, "New question here")
@@ -236,7 +238,7 @@ def test_list_for_item_newest_first_one_query(item, author, staff, django_assert
     Question.objects.filter(pk=new.pk).update(created_at=now - timedelta(days=1))
     QuestionService.answer_question(old.pk, staff.pk, "Old answer")
 
-    with django_assert_num_queries(1):
+    with django_assert_num_queries(2):
         questions = QuestionService.list_for_item(item.pk)
         for q in questions:
             _ = (q.author_name, q.answerer_name)
@@ -255,12 +257,63 @@ def test_list_for_user_newest_first_item_loaded(
     now = timezone.now()
     Question.objects.filter(pk=first.pk).update(created_at=now - timedelta(days=1))
 
-    with django_assert_num_queries(1):
+    with django_assert_num_queries(2):
         questions = QuestionService.list_for_user(author.pk)
         names = [q.item.name for q in questions]
 
     assert [q.pk for q in questions] == [second.pk, first.pk]
     assert names == ["Saw", "Hammer"]
+
+
+def _ask_many(item, author, count):
+    """Create `count` questions with strictly increasing created_at; return them oldest first."""
+    base = timezone.now() - timedelta(days=count)
+    questions = []
+    for n in range(count):
+        question = _ask(item, author, f"Question number {n:03d}")
+        Question.objects.filter(pk=question.pk).update(created_at=base + timedelta(minutes=n))
+        questions.append(question)
+    return questions
+
+
+@pytest.mark.parametrize("method", ["list_for_item", "list_for_user"])
+def test_list_is_paginated_newest_first(item, author, method):
+    """CR-003: a page holds at most QUESTIONS_PAGE_SIZE newest questions; page 2 the rest."""
+    questions = _ask_many(item, author, QUESTIONS_PAGE_SIZE + 1)
+    owner_id = item.pk if method == "list_for_item" else author.pk
+    list_method = getattr(QuestionService, method)
+
+    first = list_method(owner_id, 1)
+    second = list_method(owner_id, 2)
+
+    assert len(first) == QUESTIONS_PAGE_SIZE
+    assert [q.pk for q in first] == [q.pk for q in reversed(questions[1:])]
+    assert [q.pk for q in second] == [questions[0].pk]
+    assert first.paginator.count == QUESTIONS_PAGE_SIZE + 1
+
+
+@pytest.mark.parametrize("method", ["list_for_item", "list_for_user"])
+@pytest.mark.parametrize("page", [None, "abc", ""])
+def test_list_invalid_page_shows_first_page(item, author, method, page):
+    """CR-003: a missing or invalid page value falls back to page 1."""
+    _ask_many(item, author, QUESTIONS_PAGE_SIZE + 1)
+    owner_id = item.pk if method == "list_for_item" else author.pk
+
+    result = getattr(QuestionService, method)(owner_id, page)
+
+    assert result.number == 1
+
+
+@pytest.mark.parametrize("method", ["list_for_item", "list_for_user"])
+def test_list_out_of_range_page_shows_last_page(item, author, method):
+    """CR-003: a page beyond the end shows the last page."""
+    _ask_many(item, author, QUESTIONS_PAGE_SIZE + 1)
+    owner_id = item.pk if method == "list_for_item" else author.pk
+
+    result = getattr(QuestionService, method)(owner_id, 99)
+
+    assert result.number == 2
+    assert len(result) == 1
 
 
 def test_constraint_answer_without_answered_at(item, author):

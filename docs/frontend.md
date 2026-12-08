@@ -136,7 +136,7 @@ Example from the item list — loop over queryset in HTML:
 
 ### 2. Views (`catalog/web_views.py`)
 
-Class-based views map URLs to template + logic. The review views (`ReviewCreateView`, `ReviewUpdateView`, `ReviewDeleteView`) live in `catalog/web_views_reviews.py`. The wishlist views (`WishlistView`, `WishlistAddView`, `WishlistRemoveView`) live in `catalog/web_views_wishlist.py` and call `WishlistService`; add / remove are POST-only and accept a safe local `next` URL. The question views (DT-20) live in `catalog/web_views_questions.py` and call `QuestionService`: `QuestionCreateView` re-renders the item page with inline errors when the text is invalid; answering is staff-only (non-staff get 403, an already answered question redirects with an error message instead of an error page); only the author can delete a question and only while it is unanswered (others get 403). The item page lists questions with one query (`select_related`), regardless of their number.
+Class-based views map URLs to template + logic. The review views (`ReviewCreateView`, `ReviewUpdateView`, `ReviewDeleteView`) live in `catalog/web_views_reviews.py`. The wishlist views (`WishlistView`, `WishlistAddView`, `WishlistRemoveView`) live in `catalog/web_views_wishlist.py` and call `WishlistService`; add / remove are POST-only and accept a safe local `next` URL. The question views (DT-20) live in `catalog/web_views_questions.py` and call `QuestionService`: `QuestionCreateView` re-renders the item page with inline errors when the text is invalid; answering is staff-only (non-staff get 403, an already answered question redirects with an error message instead of an error page); only the author can delete a question and only while it is unanswered (others get 403). The item page shows questions newest first, `QUESTIONS_PAGE_SIZE` (10) per page via `?questions_page=`, and My questions paginates via `?page=`; both run a constant number of queries (count + page, `select_related`). The admin rejects over-long answers and non-staff answerers.
 
 | View | Base class | Role |
 |------|------------|------|
@@ -251,7 +251,7 @@ Shop pages are covered in **`tests/test_shop.py`** (pytest-django `Client`, not 
 - Register creates user and session
 - Duplicate email shows form error
 - Wishlist (DT-19): `tests/test_shop_wishlist.py` (add / remove / list pages, auth, CSRF, `next`, query budget, admin) and `tests/test_wishlist_services.py` (service, constraint, cascades)
-- Questions & answers (DT-20): `tests/test_shop_questions.py` (ask / answer / delete / my-questions pages, permissions, auth, CSRF, 405, query budget, admin) and `tests/test_question_services.py` (service, constraint, cascades)
+- Questions & answers (DT-20): `tests/test_shop_questions.py` (ask / answer / delete / my-questions pages, pagination, permissions, auth, CSRF, 405, query budget, admin) and `tests/test_question_services.py` (service, constraint, cascades)
 
 ```bash
 pytest tests/test_shop.py -v

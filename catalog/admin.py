@@ -3,13 +3,25 @@ wishlist items (DT-19) and item questions (DT-20)."""
 
 from django import forms
 from django.contrib import admin
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.text import Truncator
 
-from catalog.models import Category, Item, Question, Review, WishlistItem
+from catalog.exceptions import ANSWER_TEXT_ERROR
+from catalog.models import (
+    ANSWER_TEXT_MAX_LENGTH,
+    Category,
+    Item,
+    Question,
+    Review,
+    WishlistItem,
+)
+
+# Characters of the question text shown in the Question changelist (DT-20).
+QUESTION_ADMIN_PREVIEW_CHARS = 50
 
 
 @admin.register(Category)
@@ -104,6 +116,41 @@ class AnsweredListFilter(admin.SimpleListFilter):
         return queryset
 
 
+class QuestionAdminForm(forms.ModelForm):
+    """Question form for Django admin that applies the shop's answer rules (DT-20).
+
+    The admin path bypasses QuestionService, so the answer length limit and the
+    staff-only answerer rule are enforced here as form errors.
+    """
+
+    class Meta:
+        model = Question
+        fields = "__all__"
+
+    def clean_answer(self) -> str:
+        """Return the stripped answer; empty is allowed and clears the answer on save.
+
+        Raises ValidationError (ANSWER_TEXT_ERROR) when the stripped answer is longer
+        than ANSWER_TEXT_MAX_LENGTH.
+        """
+        answer = (self.cleaned_data.get("answer") or "").strip()
+        if len(answer) > ANSWER_TEXT_MAX_LENGTH:
+            raise ValidationError(ANSWER_TEXT_ERROR)
+        return answer
+
+    def clean_answered_by(self) -> AbstractBaseUser | None:
+        """Return the chosen answerer.
+
+        Raises ValidationError when a non-staff user is newly chosen. The check runs only
+        when the field changed, so rows whose answerer later lost staff status stay
+        editable.
+        """
+        user = self.cleaned_data.get("answered_by")
+        if user is not None and "answered_by" in self.changed_data and not user.is_staff:
+            raise ValidationError("Only staff users can answer questions.")
+        return user
+
+
 @admin.register(Question)
 class QuestionAdmin(admin.ModelAdmin):
     """Staff management of item questions: filter by answered / date, search item name,
@@ -115,18 +162,21 @@ class QuestionAdmin(admin.ModelAdmin):
     list_select_related = ("item", "author")
     raw_id_fields = ("item", "author", "answered_by")
     readonly_fields = ("created_at", "answered_at")
+    form = QuestionAdminForm
 
     @admin.display(description="Question")
     def short_text(self, obj: Question) -> str:
-        """The question text cut to 50 characters for the changelist."""
-        return Truncator(obj.text).chars(50)
+        """The question text cut to QUESTION_ADMIN_PREVIEW_CHARS characters for the changelist."""
+        return Truncator(obj.text).chars(QUESTION_ADMIN_PREVIEW_CHARS)
 
     @admin.display(boolean=True, description="Answered", ordering="answered_at")
     def is_answered(self, obj: Question) -> bool:
         """True once the question has an answer."""
         return obj.is_answered
 
-    def save_model(self, request: HttpRequest, obj: Question, form, change: bool) -> None:
+    def save_model(
+        self, request: HttpRequest, obj: Question, form: forms.ModelForm, change: bool
+    ) -> None:
         """Keep ``answered_at`` / ``answered_by`` consistent with ``answer`` before saving.
 
         ``answered_at`` is read-only here, so without this an answer typed in admin would

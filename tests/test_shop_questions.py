@@ -13,8 +13,9 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from catalog.models import Item, Question
-from catalog.question_services import QuestionService
+from catalog.admin import QUESTION_ADMIN_PREVIEW_CHARS, QuestionAdmin
+from catalog.models import ANSWER_TEXT_MAX_LENGTH, Item, Question
+from catalog.question_services import QUESTIONS_PAGE_SIZE, QuestionService
 
 User = get_user_model()
 
@@ -425,3 +426,161 @@ def test_nav_shows_my_questions_only_when_logged_in(web_client, logged_in_client
     """The nav shows 'My questions' for logged-in users only."""
     assert b"My questions" not in web_client.get("/shop/").content
     assert b"My questions" in logged_in_client.get("/shop/").content
+
+
+def _make_questions(item, user, count):
+    """Create `count` questions with increasing created_at; return them oldest first."""
+    base = timezone.now() - timedelta(days=count)
+    questions = []
+    for n in range(count):
+        question = _ask(item, user, f"Pagination question {n:03d}")
+        Question.objects.filter(pk=question.pk).update(created_at=base + timedelta(minutes=n))
+        questions.append(question)
+    return questions
+
+
+def test_answer_textarea_maxlength_comes_from_constant(staff_client, shopper, item):
+    """CR-001: the staff answer textarea uses ANSWER_TEXT_MAX_LENGTH, not a literal."""
+    _ask(item, shopper)
+
+    response = staff_client.get(_url("shop-item-detail", item.pk))
+
+    assert f'maxlength="{ANSWER_TEXT_MAX_LENGTH}"'.encode() in response.content
+
+
+def test_item_page_paginates_questions(web_client, shopper, item):
+    """CR-003: the item page shows the newest page, the total and a next-page link."""
+    questions = _make_questions(item, shopper, QUESTIONS_PAGE_SIZE + 1)
+    url = _url("shop-item-detail", item.pk)
+
+    first = web_client.get(url).content.decode()
+    second = web_client.get(url, {"questions_page": 2}).content.decode()
+
+    assert questions[-1].text in first
+    assert questions[0].text not in first
+    assert "?questions_page=2#questions" in first
+    assert f"{QUESTIONS_PAGE_SIZE + 1} questions" in first
+    assert questions[0].text in second
+    assert "?questions_page=1#questions" in second
+
+
+def test_item_page_invalid_and_out_of_range_page(web_client, shopper, item):
+    """CR-003: an invalid page shows page 1, an out-of-range page the last page."""
+    questions = _make_questions(item, shopper, QUESTIONS_PAGE_SIZE + 1)
+    url = _url("shop-item-detail", item.pk)
+
+    invalid = web_client.get(url, {"questions_page": "abc"}).content.decode()
+    beyond = web_client.get(url, {"questions_page": 99}).content.decode()
+
+    assert questions[-1].text in invalid
+    assert questions[0].text not in invalid
+    assert questions[0].text in beyond
+
+
+def test_item_page_query_count_is_constant_beyond_one_page(web_client, staff_client, shopper, item):
+    """AC10/CR-003: the query count is the same for 1 and QUESTIONS_PAGE_SIZE + 2 questions."""
+    _ask(item, shopper, "The first question")
+    anon_one = _item_page_queries(web_client, item)
+    staff_one = _item_page_queries(staff_client, item)
+
+    _make_questions(item, shopper, QUESTIONS_PAGE_SIZE + 1)
+
+    assert _item_page_queries(web_client, item) == anon_one
+    assert _item_page_queries(staff_client, item) == staff_one
+
+
+def test_my_questions_paginates(logged_in_client, shopper, item):
+    """CR-003: My questions shows one page, the total and previous / next links."""
+    questions = _make_questions(item, shopper, QUESTIONS_PAGE_SIZE + 1)
+
+    first = logged_in_client.get("/shop/questions/mine/").content.decode()
+    second = logged_in_client.get("/shop/questions/mine/", {"page": 2}).content.decode()
+
+    assert questions[-1].text in first
+    assert questions[0].text not in first
+    assert "?page=2" in first
+    assert f"{QUESTIONS_PAGE_SIZE + 1} total" in first
+    assert questions[0].text in second
+    assert "?page=1" in second
+
+
+def _admin_post(question, item, shopper, **overrides):
+    """Post the admin change form as a superuser; return (response, client)."""
+    admin_user = User.objects.filter(email="admin@example.com").first()
+    if admin_user is None:
+        admin_user = User.objects.create_superuser("admin@example.com", "secret123")
+    client = Client()
+    client.force_login(admin_user)
+    data = {
+        "item": item.pk,
+        "author": shopper.pk,
+        "text": question.text,
+        "answer": "",
+        "answered_by": "",
+    }
+    data.update(overrides)
+    url = f"/admin/catalog/question/{question.pk}/change/"
+    return client.post(url, data)
+
+
+def test_admin_rejects_too_long_answer(shopper, item):
+    """CR-004: an answer over ANSWER_TEXT_MAX_LENGTH is rejected and nothing is saved."""
+    question = _ask(item, shopper)
+
+    response = _admin_post(question, item, shopper, answer="x" * (ANSWER_TEXT_MAX_LENGTH + 1))
+
+    assert response.status_code == 200
+    assert response.context["adminform"].form.errors["answer"]
+    question.refresh_from_db()
+    assert question.answer == ""
+    assert question.answered_at is None
+
+
+def test_admin_accepts_max_length_answer_and_blank_clears(shopper, item):
+    """CR-004: max-length answer is saved; a whitespace-only answer clears it."""
+    question = _ask(item, shopper)
+
+    response = _admin_post(question, item, shopper, answer="x" * ANSWER_TEXT_MAX_LENGTH)
+    question.refresh_from_db()
+    assert response.status_code == 302
+    assert question.answered_at is not None
+
+    response = _admin_post(question, item, shopper, answer="   ")
+    question.refresh_from_db()
+    assert response.status_code == 302
+    assert question.answer == ""
+    assert question.answered_at is None
+
+
+def test_admin_rejects_non_staff_answerer(shopper, other_shopper, item):
+    """CR-004: a non-staff user cannot be chosen as answered_by."""
+    question = _ask(item, shopper)
+
+    response = _admin_post(
+        question, item, shopper, answer="An answer", answered_by=other_shopper.pk
+    )
+
+    assert response.status_code == 200
+    assert response.context["adminform"].form.errors["answered_by"]
+    question.refresh_from_db()
+    assert question.answer == ""
+    assert question.answered_by is None
+
+
+def test_admin_accepts_staff_answerer(shopper, staff_user, item):
+    """CR-004: a staff user is accepted as answered_by."""
+    question = _ask(item, shopper)
+
+    response = _admin_post(question, item, shopper, answer="An answer", answered_by=staff_user.pk)
+
+    assert response.status_code == 302
+    question.refresh_from_db()
+    assert question.answered_by == staff_user
+
+
+def test_admin_short_text_truncates_at_constant(shopper, item):
+    """CR-001: the admin preview is cut at QUESTION_ADMIN_PREVIEW_CHARS."""
+    question = _ask(item, shopper, "q" * (QUESTION_ADMIN_PREVIEW_CHARS + 20))
+    model_admin = QuestionAdmin(Question, admin_site=None)
+
+    assert len(model_admin.short_text(question)) == QUESTION_ADMIN_PREVIEW_CHARS

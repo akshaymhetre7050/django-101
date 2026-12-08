@@ -20,6 +20,9 @@ from catalog.models import Question
 from catalog.question_services import QuestionService
 from catalog.web_views import ItemDetailView
 
+# Characters of the question text shown in the My questions table (DT-20).
+MY_QUESTIONS_PREVIEW_CHARS = 80
+
 
 def _item_url(item_id: int, anchor: str) -> str:
     """Return the shop item page URL with an ``#anchor``."""
@@ -124,13 +127,18 @@ class QuestionDeleteView(LoginRequiredMixin, QuestionActionMixin, View):
 
 
 class MyQuestionsView(LoginRequiredMixin, TemplateView):
-    """The logged-in user's questions across all items, newest first (DT-20)."""
+    """The logged-in user's questions across all items, newest first, one page at a time
+    via ``?page=`` (DT-20)."""
 
     template_name = "catalog/my_questions.html"
     login_url = reverse_lazy("shop-login")
 
     def get_context_data(self, **kwargs: object) -> dict[str, object]:
-        """Add ``questions`` for the current user."""
+        """Add ``questions`` (one page of the current user's questions) and
+        ``question_preview_chars``."""
         context = super().get_context_data(**kwargs)
-        context["questions"] = QuestionService.list_for_user(self.request.user.pk)
+        context["questions"] = QuestionService.list_for_user(
+            self.request.user.pk, self.request.GET.get("page")
+        )
+        context["question_preview_chars"] = MY_QUESTIONS_PREVIEW_CHARS
         return context

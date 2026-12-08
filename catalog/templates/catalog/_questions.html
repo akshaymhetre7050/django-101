@@ -9,6 +9,7 @@
     <p class="muted"><a href="{% url 'shop-login' %}?next={{ request.path|urlencode }}">Log in to ask a question</a></p>
   {% endif %}
   {% if questions %}
+    <p class="muted">{{ questions.paginator.count }} questions · page {{ questions.number }} of {{ questions.paginator.num_pages }}</p>
     <ol class="question-list">
       {% for q in questions %}
         <li class="question" id="question-{{ q.pk }}">
@@ -25,7 +26,7 @@
               <form method="post" class="answer-form" action="{% url 'shop-question-answer' q.pk %}">
                 {% csrf_token %}
                 <label for="answer-text-{{ q.pk }}">{{ answer_form.text.label }}</label>
-                <textarea name="text" id="answer-text-{{ q.pk }}" rows="3" maxlength="1000" required></textarea>
+                <textarea name="text" id="answer-text-{{ q.pk }}" rows="3" maxlength="{{ answer_form.fields.text.max_length }}" required></textarea>
                 <div class="actions">
                   <button type="submit" class="button">Post answer</button>
                 </div>
@@ -41,6 +42,16 @@
         </li>
       {% endfor %}
     </ol>
+    {% if questions.has_other_pages %}
+      <nav class="pagination">
+        {% if questions.has_previous %}
+          <a href="?{{ questions_page_param }}={{ questions.previous_page_number }}#questions">← Previous</a>
+        {% endif %}
+        {% if questions.has_next %}
+          <a href="?{{ questions_page_param }}={{ questions.next_page_number }}#questions">Next →</a>
+        {% endif %}
+      </nav>
+    {% endif %}
   {% else %}
     <p class="muted">No questions yet. Be the first to ask.</p>
   {% endif %}

@@ -6,6 +6,7 @@
 <section class="panel">
   <h1>My questions</h1>
   {% if questions %}
+    <p class="muted">{{ questions.paginator.count }} total · page {{ questions.number }} of {{ questions.paginator.num_pages }}</p>
     <table class="questions-table">
       <thead>
         <tr>
@@ -19,7 +20,7 @@
         {% for q in questions %}
           <tr>
             <td><a href="{% url 'shop-item-detail' q.item.pk %}#question-{{ q.pk }}">{{ q.item.name }}</a></td>
-            <td>{{ q.text|truncatechars:80 }}</td>
+            <td>{{ q.text|truncatechars:question_preview_chars }}</td>
             <td>{{ q.created_at|date:"M j, Y" }}</td>
             <td>
               {% if q.is_answered %}
@@ -32,6 +33,16 @@
         {% endfor %}
       </tbody>
     </table>
+    {% if questions.has_other_pages %}
+      <nav class="pagination">
+        {% if questions.has_previous %}
+          <a href="?page={{ questions.previous_page_number }}">← Previous</a>
+        {% endif %}
+        {% if questions.has_next %}
+          <a href="?page={{ questions.next_page_number }}">Next →</a>
+        {% endif %}
+      </nav>
+    {% endif %}
   {% else %}
     <p class="muted">You have not asked any questions yet.</p>
     <a class="button" href="{% url 'shop-item-list' %}">Browse items</a>

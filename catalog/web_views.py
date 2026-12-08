@@ -25,6 +25,10 @@ from catalog.review_services import ReviewService
 from catalog.services import ItemService
 from catalog.wishlist_services import WishlistService
 
+# Query parameter of the item page's questions pagination (DT-20, CR-003); not "page",
+# so it cannot clash with other item-page parameters.
+QUESTIONS_PAGE_PARAM = "questions_page"
+
 
 class ShopHomeView(TemplateView):
     """Landing page with catalog stats."""
@@ -104,13 +108,17 @@ class ItemDetailView(DetailView):
         return context
 
     def _add_question_context(self, context: dict[str, object]) -> None:
-        """Add ``questions`` for every visitor, ``question_form`` for logged-in users and
-        ``answer_form`` for staff (DT-20).
+        """Add ``questions`` (one page, chosen by ``?questions_page=``) and
+        ``questions_page_param`` for every visitor, ``question_form`` for logged-in users
+        and ``answer_form`` for staff (DT-20).
 
         A bound ``question_form`` already in the context (an invalid POST re-rendered by
         QuestionCreateView) is kept so its errors are shown.
         """
-        context["questions"] = QuestionService.list_for_item(self.object.pk)
+        context["questions"] = QuestionService.list_for_item(
+            self.object.pk, self.request.GET.get(QUESTIONS_PAGE_PARAM)
+        )
+        context["questions_page_param"] = QUESTIONS_PAGE_PARAM
         user = self.request.user
         if user.is_authenticated:
             context.setdefault("question_form", QuestionForm())

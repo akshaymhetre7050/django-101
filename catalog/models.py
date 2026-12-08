@@ -1,6 +1,7 @@
 """Catalog models: categories, items, item reviews, wishlists and item questions."""
 
 from django.conf import settings
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -118,7 +119,7 @@ class WishlistItem(models.Model):
         return f"WishlistItem(item {self.item_id}) of user {self.user_id}"
 
 
-def _display_name(user) -> str:
+def _display_name(user: AbstractBaseUser) -> str:
     """Public display name: the e-mail local part, so full addresses are not published."""
     return user.email.split("@", 1)[0]
 
