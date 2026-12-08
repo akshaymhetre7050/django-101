@@ -1,11 +1,15 @@
-"""Django Admin registration for the catalog app: categories, items, reviews (DT-4)
-and wishlist items (DT-19)."""
+"""Django Admin registration for the catalog app: categories, items, reviews (DT-4),
+wishlist items (DT-19) and item questions (DT-20)."""
 
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
+from django.db.models import QuerySet
+from django.http import HttpRequest
+from django.utils import timezone
+from django.utils.text import Truncator
 
-from catalog.models import Category, Item, Review, WishlistItem
+from catalog.models import Category, Item, Question, Review, WishlistItem
 
 
 @admin.register(Category)
@@ -79,3 +83,63 @@ class WishlistItemAdmin(admin.ModelAdmin):
     search_fields = ("user__email", "item__name")
     list_select_related = ("user", "item")
     raw_id_fields = ("user", "item")
+
+
+class AnsweredListFilter(admin.SimpleListFilter):
+    """Changelist filter: answered (``answered_at`` set) or awaiting an answer (DT-20)."""
+
+    title = "answered"
+    parameter_name = "answered"
+
+    def lookups(self, request: HttpRequest, model_admin: admin.ModelAdmin) -> tuple:
+        """Offer "Yes" (answered) and "No" (awaiting an answer)."""
+        return (("yes", "Yes"), ("no", "No"))
+
+    def queryset(self, request: HttpRequest, queryset: QuerySet) -> QuerySet:
+        """Filter on ``answered_at``; any other value leaves the queryset unchanged."""
+        if self.value() == "yes":
+            return queryset.filter(answered_at__isnull=False)
+        if self.value() == "no":
+            return queryset.filter(answered_at__isnull=True)
+        return queryset
+
+
+@admin.register(Question)
+class QuestionAdmin(admin.ModelAdmin):
+    """Staff management of item questions: filter by answered / date, search item name,
+    author email and question text (DT-20)."""
+
+    list_display = ("item", "author", "short_text", "is_answered", "created_at")
+    list_filter = (AnsweredListFilter, "created_at")
+    search_fields = ("item__name", "author__email", "text")
+    list_select_related = ("item", "author")
+    raw_id_fields = ("item", "author", "answered_by")
+    readonly_fields = ("created_at", "answered_at")
+
+    @admin.display(description="Question")
+    def short_text(self, obj: Question) -> str:
+        """The question text cut to 50 characters for the changelist."""
+        return Truncator(obj.text).chars(50)
+
+    @admin.display(boolean=True, description="Answered", ordering="answered_at")
+    def is_answered(self, obj: Question) -> bool:
+        """True once the question has an answer."""
+        return obj.is_answered
+
+    def save_model(self, request: HttpRequest, obj: Question, form, change: bool) -> None:
+        """Keep ``answered_at`` / ``answered_by`` consistent with ``answer`` before saving.
+
+        ``answered_at`` is read-only here, so without this an answer typed in admin would
+        violate the ``question_answer_consistent`` constraint. A new answer gets the
+        current time and, when no answerer is picked, the admin user (an existing answer
+        whose staff account was deleted keeps "Staff"); an emptied answer clears both.
+        """
+        if obj.answer:
+            if obj.answered_at is None:
+                obj.answered_at = timezone.now()
+                if obj.answered_by_id is None:
+                    obj.answered_by = request.user
+        else:
+            obj.answered_at = None
+            obj.answered_by = None
+        super().save_model(request, obj, form, change)
