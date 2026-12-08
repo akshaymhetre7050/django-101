@@ -66,11 +66,15 @@ path("shop/", include("catalog.urls_web")),
 | `/shop/wishlist/` | `WishlistView` | Session login | "My wishlist" page |
 | `/shop/items/<id>/wishlist/add/` | `WishlistAddView` | Session login, POST | Save item to wishlist |
 | `/shop/items/<id>/wishlist/remove/` | `WishlistRemoveView` | Session login, POST | Remove item from wishlist |
+| `/shop/items/<id>/questions/new/` | `QuestionCreateView` | Session login, POST | Ask a question about an item |
+| `/shop/questions/<id>/answer/` | `QuestionAnswerView` | Staff (`is_staff`), POST | Answer a question |
+| `/shop/questions/<id>/delete/` | `QuestionDeleteView` | Author, POST | Delete own question (unanswered only) |
+| `/shop/questions/mine/` | `MyQuestionsView` | Session login | "My questions" page |
 | `/shop/register/` | `ShopRegisterView` | Public | Create account + auto-login |
 | `/shop/login/` | `ShopLoginView` | Public | Session login |
 | `/shop/logout/` | `ShopLogoutView` | POST | End session |
 
-Route names (for `{% url %}`): `shop-home`, `shop-item-list`, `shop-item-detail`, `shop-item-create`, `shop-review-create`, `shop-review-edit`, `shop-review-delete`, `shop-wishlist`, `shop-wishlist-add`, `shop-wishlist-remove`, `shop-register`, `shop-login`, `shop-logout`.
+Route names (for `{% url %}`): `shop-home`, `shop-item-list`, `shop-item-detail`, `shop-item-create`, `shop-review-create`, `shop-review-edit`, `shop-review-delete`, `shop-wishlist`, `shop-wishlist-add`, `shop-wishlist-remove`, `shop-question-create`, `shop-my-questions`, `shop-question-answer`, `shop-question-delete`, `shop-register`, `shop-login`, `shop-logout`.
 
 ---
 
@@ -86,6 +90,8 @@ django-101/
 │   ├── web_views_reviews.py      # Shop review views (create / edit / delete)
 │   ├── web_views_wishlist.py     # Shop wishlist views (list / add / remove)
 │   ├── wishlist_services.py      # Wishlist business logic
+│   ├── web_views_questions.py    # Shop question views (ask / answer / delete / mine)
+│   ├── question_services.py      # Question & answer business logic
 │   ├── forms.py                  # HTML forms
 │   ├── static/catalog/
 │   │   └── style.css             # Shop styles
@@ -95,6 +101,8 @@ django-101/
 │       ├── item_detail.html
 │       ├── item_form.html
 │       ├── wishlist.html
+│       ├── _questions.html
+│       ├── my_questions.html
 │       ├── login.html
 │       └── register.html
 └── config/
@@ -128,7 +136,7 @@ Example from the item list — loop over queryset in HTML:
 
 ### 2. Views (`catalog/web_views.py`)
 
-Class-based views map URLs to template + logic. The review views (`ReviewCreateView`, `ReviewUpdateView`, `ReviewDeleteView`) live in `catalog/web_views_reviews.py`. The wishlist views (`WishlistView`, `WishlistAddView`, `WishlistRemoveView`) live in `catalog/web_views_wishlist.py` and call `WishlistService`; add / remove are POST-only and accept a safe local `next` URL.
+Class-based views map URLs to template + logic. The review views (`ReviewCreateView`, `ReviewUpdateView`, `ReviewDeleteView`) live in `catalog/web_views_reviews.py`. The wishlist views (`WishlistView`, `WishlistAddView`, `WishlistRemoveView`) live in `catalog/web_views_wishlist.py` and call `WishlistService`; add / remove are POST-only and accept a safe local `next` URL. The question views (DT-20) live in `catalog/web_views_questions.py` and call `QuestionService`: `QuestionCreateView` re-renders the item page with inline errors when the text is invalid; answering is staff-only (non-staff get 403, an already answered question redirects with an error message instead of an error page); only the author can delete a question and only while it is unanswered (others get 403). The item page shows questions newest first, `QUESTIONS_PAGE_SIZE` (10) per page via `?questions_page=`, and My questions paginates via `?page=`; both run a constant number of queries (count + page, `select_related`). The admin rejects over-long answers and non-staff answerers.
 
 | View | Base class | Role |
 |------|------------|------|
@@ -243,6 +251,7 @@ Shop pages are covered in **`tests/test_shop.py`** (pytest-django `Client`, not 
 - Register creates user and session
 - Duplicate email shows form error
 - Wishlist (DT-19): `tests/test_shop_wishlist.py` (add / remove / list pages, auth, CSRF, `next`, query budget, admin) and `tests/test_wishlist_services.py` (service, constraint, cascades)
+- Questions & answers (DT-20): `tests/test_shop_questions.py` (ask / answer / delete / my-questions pages, pagination, permissions, auth, CSRF, 405, query budget, admin) and `tests/test_question_services.py` (service, constraint, cascades)
 
 ```bash
 pytest tests/test_shop.py -v

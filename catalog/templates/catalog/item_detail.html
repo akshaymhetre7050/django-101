@@ -37,4 +37,6 @@
     <p class="muted"><a href="{% url 'shop-login' %}?next={{ request.path|urlencode }}">Log in</a> to write a review.</p>
   {% endif %}
 </section>
+
+{% include "catalog/_questions.html" %}
 {% endblock %}

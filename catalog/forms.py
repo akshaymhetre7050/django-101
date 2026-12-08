@@ -5,6 +5,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
 from catalog.models import (
+    ANSWER_TEXT_MAX_LENGTH,
+    QUESTION_TEXT_MAX_LENGTH,
+    QUESTION_TEXT_MIN_LENGTH,
     RATING_MAX,
     RATING_MIN,
     REVIEW_COMMENT_MAX_LENGTH,
@@ -94,3 +97,27 @@ class ReviewForm(forms.Form):
         if review is None:
             return {}
         return {"rating": review.rating, "comment": review.comment}
+
+
+class QuestionForm(forms.Form):
+    """Ask a question about an item (saved via QuestionService; DT-20)."""
+
+    text = forms.CharField(
+        label="Your question",
+        min_length=QUESTION_TEXT_MIN_LENGTH,
+        max_length=QUESTION_TEXT_MAX_LENGTH,
+        strip=True,  # whitespace-only input counts as empty, i.e. "required"
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+
+class AnswerForm(forms.Form):
+    """Staff answer to a question (saved via QuestionService; DT-20)."""
+
+    text = forms.CharField(
+        label="Your answer",
+        min_length=1,
+        max_length=ANSWER_TEXT_MAX_LENGTH,
+        strip=True,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )

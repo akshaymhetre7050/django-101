@@ -1,11 +1,27 @@
-"""Django Admin registration for the catalog app: categories, items, reviews (DT-4)
-and wishlist items (DT-19)."""
+"""Django Admin registration for the catalog app: categories, items, reviews (DT-4),
+wishlist items (DT-19) and item questions (DT-20)."""
 
 from django import forms
 from django.contrib import admin
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ValidationError
+from django.db.models import QuerySet
+from django.http import HttpRequest
+from django.utils import timezone
+from django.utils.text import Truncator
 
-from catalog.models import Category, Item, Review, WishlistItem
+from catalog.exceptions import ANSWER_TEXT_ERROR
+from catalog.models import (
+    ANSWER_TEXT_MAX_LENGTH,
+    Category,
+    Item,
+    Question,
+    Review,
+    WishlistItem,
+)
+
+# Characters of the question text shown in the Question changelist (DT-20).
+QUESTION_ADMIN_PREVIEW_CHARS = 50
 
 
 @admin.register(Category)
@@ -79,3 +95,101 @@ class WishlistItemAdmin(admin.ModelAdmin):
     search_fields = ("user__email", "item__name")
     list_select_related = ("user", "item")
     raw_id_fields = ("user", "item")
+
+
+class AnsweredListFilter(admin.SimpleListFilter):
+    """Changelist filter: answered (``answered_at`` set) or awaiting an answer (DT-20)."""
+
+    title = "answered"
+    parameter_name = "answered"
+
+    def lookups(self, request: HttpRequest, model_admin: admin.ModelAdmin) -> tuple:
+        """Offer "Yes" (answered) and "No" (awaiting an answer)."""
+        return (("yes", "Yes"), ("no", "No"))
+
+    def queryset(self, request: HttpRequest, queryset: QuerySet) -> QuerySet:
+        """Filter on ``answered_at``; any other value leaves the queryset unchanged."""
+        if self.value() == "yes":
+            return queryset.filter(answered_at__isnull=False)
+        if self.value() == "no":
+            return queryset.filter(answered_at__isnull=True)
+        return queryset
+
+
+class QuestionAdminForm(forms.ModelForm):
+    """Question form for Django admin that applies the shop's answer rules (DT-20).
+
+    The admin path bypasses QuestionService, so the answer length limit and the
+    staff-only answerer rule are enforced here as form errors.
+    """
+
+    class Meta:
+        model = Question
+        fields = "__all__"
+
+    def clean_answer(self) -> str:
+        """Return the stripped answer; empty is allowed and clears the answer on save.
+
+        Raises ValidationError (ANSWER_TEXT_ERROR) when the stripped answer is longer
+        than ANSWER_TEXT_MAX_LENGTH.
+        """
+        answer = (self.cleaned_data.get("answer") or "").strip()
+        if len(answer) > ANSWER_TEXT_MAX_LENGTH:
+            raise ValidationError(ANSWER_TEXT_ERROR)
+        return answer
+
+    def clean_answered_by(self) -> AbstractBaseUser | None:
+        """Return the chosen answerer.
+
+        Raises ValidationError when a non-staff user is newly chosen. The check runs only
+        when the field changed, so rows whose answerer later lost staff status stay
+        editable.
+        """
+        user = self.cleaned_data.get("answered_by")
+        if user is not None and "answered_by" in self.changed_data and not user.is_staff:
+            raise ValidationError("Only staff users can answer questions.")
+        return user
+
+
+@admin.register(Question)
+class QuestionAdmin(admin.ModelAdmin):
+    """Staff management of item questions: filter by answered / date, search item name,
+    author email and question text (DT-20)."""
+
+    list_display = ("item", "author", "short_text", "is_answered", "created_at")
+    list_filter = (AnsweredListFilter, "created_at")
+    search_fields = ("item__name", "author__email", "text")
+    list_select_related = ("item", "author")
+    raw_id_fields = ("item", "author", "answered_by")
+    readonly_fields = ("created_at", "answered_at")
+    form = QuestionAdminForm
+
+    @admin.display(description="Question")
+    def short_text(self, obj: Question) -> str:
+        """The question text cut to QUESTION_ADMIN_PREVIEW_CHARS characters for the changelist."""
+        return Truncator(obj.text).chars(QUESTION_ADMIN_PREVIEW_CHARS)
+
+    @admin.display(boolean=True, description="Answered", ordering="answered_at")
+    def is_answered(self, obj: Question) -> bool:
+        """True once the question has an answer."""
+        return obj.is_answered
+
+    def save_model(
+        self, request: HttpRequest, obj: Question, form: forms.ModelForm, change: bool
+    ) -> None:
+        """Keep ``answered_at`` / ``answered_by`` consistent with ``answer`` before saving.
+
+        ``answered_at`` is read-only here, so without this an answer typed in admin would
+        violate the ``question_answer_consistent`` constraint. A new answer gets the
+        current time and, when no answerer is picked, the admin user (an existing answer
+        whose staff account was deleted keeps "Staff"); an emptied answer clears both.
+        """
+        if obj.answer:
+            if obj.answered_at is None:
+                obj.answered_at = timezone.now()
+                if obj.answered_by_id is None:
+                    obj.answered_by = request.user
+        else:
+            obj.answered_at = None
+            obj.answered_by = None
+        super().save_model(request, obj, form, change)

@@ -11,16 +11,23 @@ from django.urls import reverse_lazy
 from django.views.generic import CreateView, DetailView, FormView, ListView, TemplateView
 
 from catalog.forms import (
+    AnswerForm,
     EmailAuthenticationForm,
     ItemFilterForm,
     ItemForm,
+    QuestionForm,
     ReviewForm,
     UserRegistrationForm,
 )
 from catalog.models import Item
+from catalog.question_services import QuestionService
 from catalog.review_services import ReviewService
 from catalog.services import ItemService
 from catalog.wishlist_services import WishlistService
+
+# Query parameter of the item page's questions pagination (DT-20, CR-003); not "page",
+# so it cannot clash with other item-page parameters.
+QUESTIONS_PAGE_PARAM = "questions_page"
 
 
 class ShopHomeView(TemplateView):
@@ -87,7 +94,8 @@ class ItemDetailView(DetailView):
         return Item.objects.select_related("category")
 
     def get_context_data(self, **kwargs: object) -> dict[str, object]:
-        """Add the logged-in user's review, a review form (create or edit) and wishlist flag."""
+        """Add the logged-in user's review, a review form (create or edit), wishlist flag
+        and the item's questions with the ask / answer forms (DT-20)."""
         context = super().get_context_data(**kwargs)
         if self.request.user.is_authenticated:
             user_review = ReviewService.get_user_review(self.object.pk, self.request.user.pk)
@@ -96,7 +104,26 @@ class ItemDetailView(DetailView):
             context["in_wishlist"] = WishlistService.is_in_wishlist(
                 self.request.user.pk, self.object.pk
             )
+        self._add_question_context(context)
         return context
+
+    def _add_question_context(self, context: dict[str, object]) -> None:
+        """Add ``questions`` (one page, chosen by ``?questions_page=``) and
+        ``questions_page_param`` for every visitor, ``question_form`` for logged-in users
+        and ``answer_form`` for staff (DT-20).
+
+        A bound ``question_form`` already in the context (an invalid POST re-rendered by
+        QuestionCreateView) is kept so its errors are shown.
+        """
+        context["questions"] = QuestionService.list_for_item(
+            self.object.pk, self.request.GET.get(QUESTIONS_PAGE_PARAM)
+        )
+        context["questions_page_param"] = QUESTIONS_PAGE_PARAM
+        user = self.request.user
+        if user.is_authenticated:
+            context.setdefault("question_form", QuestionForm())
+        if user.is_staff:
+            context["answer_form"] = AnswerForm()
 
 
 class ItemCreateView(LoginRequiredMixin, CreateView):

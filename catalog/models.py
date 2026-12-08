@@ -1,6 +1,7 @@
-"""Catalog models: categories, items, item reviews and wishlists."""
+"""Catalog models: categories, items, item reviews, wishlists and item questions."""
 
 from django.conf import settings
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -12,6 +13,11 @@ RATING_MAX = 5
 # Upper bound for a review comment (SEC-04 boundary check); shared by ReviewForm and
 # ReviewService. The model's TextField itself has no limit.
 REVIEW_COMMENT_MAX_LENGTH = 2000
+
+# Question / answer length bounds (DT-20); shared by QuestionForm, AnswerForm and QuestionService.
+QUESTION_TEXT_MIN_LENGTH = 10
+QUESTION_TEXT_MAX_LENGTH = 500
+ANSWER_TEXT_MAX_LENGTH = 1000
 
 
 class Category(models.Model):
@@ -111,3 +117,70 @@ class WishlistItem(models.Model):
 
     def __str__(self) -> str:
         return f"WishlistItem(item {self.item_id}) of user {self.user_id}"
+
+
+def _display_name(user: AbstractBaseUser) -> str:
+    """Public display name: the e-mail local part, so full addresses are not published."""
+    return user.email.split("@", 1)[0]
+
+
+class Question(models.Model):
+    """A shopper's question about one catalog item, answered by staff (DT-20).
+
+    "Answered" means ``answered_at`` is set. Integrity rules are enforced at the
+    database level:
+
+    - ``question_answer_consistent``: the answer text and ``answered_at`` are both
+      set or both empty, so an answer always has a time and a time always has text;
+    - deleting the item or the author deletes the question (``CASCADE``);
+    - deleting the answering staff user keeps the answer and clears ``answered_by``.
+    """
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="questions")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="questions"
+    )
+    text = models.CharField(max_length=QUESTION_TEXT_MAX_LENGTH)
+    # Empty string rather than NULL for "not answered yet" (same convention as Review.comment).
+    answer = models.TextField(blank=True, default="")
+    answered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="answered_questions",
+    )
+    answered_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(answer="", answered_at__isnull=True)
+                    | (~models.Q(answer="") & models.Q(answered_at__isnull=False))
+                ),
+                name="question_answer_consistent",
+            ),
+        ]
+
+    @property
+    def is_answered(self) -> bool:
+        """True once staff have answered the question."""
+        return self.answered_at is not None
+
+    @property
+    def author_name(self) -> str:
+        """Display name of the person who asked."""
+        return _display_name(self.author)
+
+    @property
+    def answerer_name(self) -> str:
+        """Display name of the answering staff user, or "Staff" when that account is gone."""
+        if self.answered_by is None:
+            return "Staff"
+        return _display_name(self.answered_by)
+
+    def __str__(self) -> str:
+        return f"Question {self.pk} on item {self.item_id} by user {self.author_id}"

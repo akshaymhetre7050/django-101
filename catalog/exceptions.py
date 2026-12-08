@@ -2,7 +2,17 @@
 
 from rest_framework.exceptions import APIException
 
-from catalog.models import RATING_MAX, RATING_MIN, REVIEW_COMMENT_MAX_LENGTH
+from catalog.models import (
+    ANSWER_TEXT_MAX_LENGTH,
+    QUESTION_TEXT_MAX_LENGTH,
+    QUESTION_TEXT_MIN_LENGTH,
+    RATING_MAX,
+    RATING_MIN,
+    REVIEW_COMMENT_MAX_LENGTH,
+)
+
+# Message used when a staff answer is empty or longer than ANSWER_TEXT_MAX_LENGTH.
+ANSWER_TEXT_ERROR = f"Answer must be 1-{ANSWER_TEXT_MAX_LENGTH} characters"
 
 
 class ItemNotFoundError(APIException):
@@ -87,6 +97,40 @@ class WishlistItemNotFoundError(APIException):
     status_code = 404
     default_detail = "Item is not in your wishlist"
     default_code = "WISHLIST_ITEM_NOT_FOUND"
+
+
+class QuestionNotFoundError(APIException):
+    """No question with that id exists."""
+
+    status_code = 404
+    default_detail = "Question not found"
+    default_code = "QUESTION_NOT_FOUND"
+
+
+class QuestionNotOwnerError(APIException):
+    """The acting user did not ask the question, so may not delete it."""
+
+    status_code = 403
+    default_detail = "You can only delete your own question"
+    default_code = "QUESTION_NOT_OWNER"
+
+
+class QuestionAlreadyAnsweredError(APIException):
+    """The question has an answer, so it can no longer be answered or deleted."""
+
+    status_code = 409
+    default_detail = "This question has already been answered"
+    default_code = "QUESTION_ALREADY_ANSWERED"
+
+
+class InvalidQuestionTextError(APIException):
+    """The question or answer text is not text or is outside its length bounds."""
+
+    status_code = 422
+    default_detail = (
+        f"Question must be {QUESTION_TEXT_MIN_LENGTH}-{QUESTION_TEXT_MAX_LENGTH} characters"
+    )
+    default_code = "INVALID_QUESTION_TEXT"
 
 
 class UserEmailExistsError(APIException):
