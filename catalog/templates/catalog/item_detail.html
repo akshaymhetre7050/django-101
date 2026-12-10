@@ -11,6 +11,44 @@
     <div><dt>Category</dt><dd>{{ item.category.name|default:"Uncategorized" }}</dd></div>
     <div><dt>Description</dt><dd>{{ item.description|default:"No description." }}</dd></div>
   </dl>
+  {% if user.is_authenticated %}
+    <form method="post" class="wishlist-form" action="{% if in_wishlist %}{% url 'shop-wishlist-remove' item.pk %}{% else %}{% url 'shop-wishlist-add' item.pk %}{% endif %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button type="submit" class="button{% if in_wishlist %} secondary{% endif %}">{% if in_wishlist %}Remove from wishlist{% else %}Add to wishlist{% endif %}</button>
+    </form>
+    <form method="post" class="cart-form" action="{% url 'shop-cart-add' item.pk %}">
+      {% csrf_token %}
+      <label for="cart-quantity">Quantity</label>
+      <select id="cart-quantity" name="quantity">
+        {% for n in cart_quantity_choices %}
+          <option value="{{ n }}">{{ n }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="button">Add to cart</button>
+    </form>
+  {% else %}
+    <p class="muted"><a href="{% url 'shop-login' %}?next={{ request.path|urlencode }}">Log in to add to cart</a></p>
+  {% endif %}
   <p class="muted">Same record as <a href="/items/{{ item.pk }}">GET /items/{{ item.pk }}</a> (JSON).</p>
 </article>
+
+<section class="panel" id="your-review">
+  <h2>Your review</h2>
+  {% if user.is_authenticated and user_review %}
+    {% url 'shop-review-edit' item.pk as review_action %}
+    {% include "catalog/_review_form.html" with form=review_form action=review_action submit_label="Update review" %}
+    <form method="post" action="{% url 'shop-review-delete' item.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="button secondary">Delete review</button>
+    </form>
+  {% elif user.is_authenticated %}
+    {% url 'shop-review-create' item.pk as review_action %}
+    {% include "catalog/_review_form.html" with form=review_form action=review_action submit_label="Submit review" %}
+  {% else %}
+    <p class="muted"><a href="{% url 'shop-login' %}?next={{ request.path|urlencode }}">Log in</a> to write a review.</p>
+  {% endif %}
+</section>
+
+{% include "catalog/_questions.html" %}
 {% endblock %}

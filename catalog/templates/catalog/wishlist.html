@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}My wishlist{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <h1>My wishlist</h1>
+  {% if wishlist_items %}
+    <table class="wishlist-table">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Category</th>
+          <th>Price</th>
+          <th aria-label="Actions"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in wishlist_items %}
+          <tr>
+            <td><a href="{% url 'shop-item-detail' entry.item.pk %}">{{ entry.item.name }}</a></td>
+            <td>{{ entry.item.category.name|default:"Uncategorized" }}</td>
+            <td>${{ entry.item.price }}</td>
+            <td>
+              <form method="post" action="{% url 'shop-wishlist-remove' entry.item.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'shop-wishlist' %}">
+                <button type="submit" class="button secondary">Remove</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">Your wishlist is empty.</p>
+    <a class="button" href="{% url 'shop-item-list' %}">Browse items</a>
+  {% endif %}
+</section>
+{% endblock %}

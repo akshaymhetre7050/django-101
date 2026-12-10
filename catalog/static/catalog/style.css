@@ -256,3 +256,121 @@ code {
     width: 100%;
   }
 }
+
+.wishlist-form {
+  margin-top: 1rem;
+}
+
+.wishlist-table td form {
+  margin: 0;
+}
+
+.wishlist-table .button {
+  padding: 0.35rem 0.8rem;
+}
+
+/* Shopping cart (DT-21) */
+.cart-form {
+  margin-top: 1rem;
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.cart-table td form {
+  margin: 0;
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.cart-table input[type="number"] {
+  width: 4.5rem;
+}
+
+.cart-table .button {
+  padding: 0.35rem 0.8rem;
+}
+
+.cart-grand-total {
+  font-weight: 700;
+}
+
+.cart-actions {
+  margin-top: 1rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Item questions & answers (DT-20) */
+.question-ask {
+  margin-bottom: 1rem;
+}
+
+.question-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.question {
+  border-top: 1px solid var(--border);
+  padding: 0.85rem 0;
+}
+
+.question-text {
+  font-weight: 600;
+  margin: 0 0 0.25rem;
+}
+
+.question-meta {
+  color: var(--muted);
+  font-size: 0.875rem;
+  margin: 0.25rem 0;
+}
+
+.answer {
+  border-left: 3px solid var(--accent);
+  padding: 0.25rem 0 0.25rem 0.85rem;
+  margin: 0.5rem 0;
+  background: #f0f7f6;
+}
+
+.answer p {
+  margin: 0.25rem 0;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.badge-awaiting {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge-answered {
+  background: #ecfdf3;
+  color: var(--success);
+}
+
+.answer-form {
+  margin: 0.75rem 0 0.5rem;
+}
+
+.answer-form label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.answer-form textarea {
+  width: 100%;
+}
+
+.questions-table td form {
+  margin: 0;
+}

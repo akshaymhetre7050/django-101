@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}My cart{% endblock %}
+
+{% block content %}
+
+<section class="panel">
+  <h1>My cart</h1>
+
+  {% if cart.lines %}
+
+    <table class="cart-table">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Unit price</th>
+          <th>Quantity</th>
+          <th>Line total</th>
+          <th aria-label="Actions"></th>
+        </tr>
+      </thead>
+      <tbody>
+
+        {% for line in cart.lines %}
+
+          <tr>
+            <td><a href="{% url 'shop-item-detail' line.item.pk %}">{{ line.item.name }}</a></td>
+            <td>${{ line.item.price }}</td>
+            <td>
+              <form method="post" action="{% url 'shop-cart-update' line.item.pk %}">
+
+                {% csrf_token %}
+
+                <input type="number" name="quantity" value="{{ line.quantity }}" min="{{ quantity_min }}" max="{{ quantity_max }}" aria-label="Quantity for {{ line.item.name }}" required>
+                <button type="submit" class="button secondary">Update</button>
+              </form>
+            </td>
+            <td>${{ line.line_total }}</td>
+            <td>
+              <form method="post" action="{% url 'shop-cart-remove' line.item.pk %}">
+
+                {% csrf_token %}
+
+                <button type="submit" class="button secondary">Remove</button>
+              </form>
+            </td>
+          </tr>
+
+        {% endfor %}
+
+      </tbody>
+      <tfoot>
+        <tr>
+          <th colspan="3">Grand total</th>
+          <td class="cart-grand-total">${{ cart.grand_total }}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="cart-actions">
+      <form method="post" action="{% url 'shop-cart-clear' %}">
+
+        {% csrf_token %}
+
+        <button type="submit" class="button secondary">Clear cart</button>
+      </form>
+      <a class="button" href="{% url 'shop-item-list' %}">Continue shopping</a>
+    </div>
+
+  {% else %}
+
+    <p class="muted">Your cart is empty.</p>
+    <a class="button" href="{% url 'shop-item-list' %}">Browse items</a>
+
+  {% endif %}
+
+</section>
+
+{% endblock %}
