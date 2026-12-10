@@ -4,8 +4,11 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 
+from catalog.exceptions import CART_QUANTITY_ERROR
 from catalog.models import (
     ANSWER_TEXT_MAX_LENGTH,
+    CART_QUANTITY_MAX,
+    CART_QUANTITY_MIN,
     QUESTION_TEXT_MAX_LENGTH,
     QUESTION_TEXT_MIN_LENGTH,
     RATING_MAX,
@@ -120,4 +123,20 @@ class AnswerForm(forms.Form):
         max_length=ANSWER_TEXT_MAX_LENGTH,
         strip=True,
         widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+
+class CartQuantityForm(forms.Form):
+    """Quantity of one cart line, 1..10 (validated again by CartService; DT-21)."""
+
+    quantity = forms.IntegerField(
+        label="Quantity",
+        min_value=CART_QUANTITY_MIN,
+        max_value=CART_QUANTITY_MAX,
+        error_messages={
+            "required": CART_QUANTITY_ERROR,
+            "invalid": CART_QUANTITY_ERROR,
+            "min_value": CART_QUANTITY_ERROR,
+            "max_value": CART_QUANTITY_ERROR,
+        },
     )

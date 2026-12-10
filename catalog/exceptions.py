@@ -4,6 +4,8 @@ from rest_framework.exceptions import APIException
 
 from catalog.models import (
     ANSWER_TEXT_MAX_LENGTH,
+    CART_QUANTITY_MAX,
+    CART_QUANTITY_MIN,
     QUESTION_TEXT_MAX_LENGTH,
     QUESTION_TEXT_MIN_LENGTH,
     RATING_MAX,
@@ -13,6 +15,12 @@ from catalog.models import (
 
 # Message used when a staff answer is empty or longer than ANSWER_TEXT_MAX_LENGTH.
 ANSWER_TEXT_ERROR = f"Answer must be 1-{ANSWER_TEXT_MAX_LENGTH} characters"
+
+# Message used when a cart quantity is not a whole number in
+# CART_QUANTITY_MIN..CART_QUANTITY_MAX (DT-21).
+CART_QUANTITY_ERROR = (
+    f"Quantity must be a whole number from {CART_QUANTITY_MIN} to {CART_QUANTITY_MAX}."
+)
 
 
 class ItemNotFoundError(APIException):
@@ -97,6 +105,25 @@ class WishlistItemNotFoundError(APIException):
     status_code = 404
     default_detail = "Item is not in your wishlist"
     default_code = "WISHLIST_ITEM_NOT_FOUND"
+
+
+class CartItemNotFoundError(APIException):
+    """The item is not in the user's cart."""
+
+    status_code = 404
+    default_detail = "Item is not in your cart"
+    default_code = "CART_ITEM_NOT_FOUND"
+
+
+class InvalidCartQuantityError(APIException):
+    """The quantity is not a whole number in CART_QUANTITY_MIN..CART_QUANTITY_MAX.
+
+    Also raised when an add would push a line above CART_QUANTITY_MAX.
+    """
+
+    status_code = 422
+    default_detail = CART_QUANTITY_ERROR
+    default_code = "INVALID_CART_QUANTITY"
 
 
 class QuestionNotFoundError(APIException):

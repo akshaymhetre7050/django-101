@@ -1,4 +1,4 @@
-"""Catalog models: categories, items, item reviews, wishlists and item questions."""
+"""Catalog models: categories, items, item reviews, wishlists, item questions and shopping carts."""
 
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -18,6 +18,10 @@ REVIEW_COMMENT_MAX_LENGTH = 2000
 QUESTION_TEXT_MIN_LENGTH = 10
 QUESTION_TEXT_MAX_LENGTH = 500
 ANSWER_TEXT_MAX_LENGTH = 1000
+
+# Cart line quantity bounds (DT-21); shared by CartQuantityForm, CartService and the DB constraint.
+CART_QUANTITY_MIN = 1
+CART_QUANTITY_MAX = 10
 
 
 class Category(models.Model):
@@ -184,3 +188,41 @@ class Question(models.Model):
 
     def __str__(self) -> str:
         return f"Question {self.pk} on item {self.item_id} by user {self.author_id}"
+
+
+class CartItem(models.Model):
+    """One line of a shopper's shopping cart (DT-21).
+
+    Integrity rules are enforced at the database level:
+
+    - one row per user per item (``uniq_cart_user_item``);
+    - ``quantity`` between ``CART_QUANTITY_MIN`` and ``CART_QUANTITY_MAX``
+      (``cart_quantity_range``);
+    - deleting the item or the user deletes their cart lines (``CASCADE``).
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="cart_items"
+    )
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="cart_items")
+    quantity = models.PositiveIntegerField(
+        default=1,
+        validators=[MinValueValidator(CART_QUANTITY_MIN), MaxValueValidator(CART_QUANTITY_MAX)],
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "item"], name="uniq_cart_user_item"),
+            models.CheckConstraint(
+                condition=models.Q(
+                    quantity__gte=CART_QUANTITY_MIN, quantity__lte=CART_QUANTITY_MAX
+                ),
+                name="cart_quantity_range",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"CartItem({self.quantity} x item {self.item_id}) of user {self.user_id}"

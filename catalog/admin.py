@@ -1,5 +1,5 @@
 """Django Admin registration for the catalog app: categories, items, reviews (DT-4),
-wishlist items (DT-19) and item questions (DT-20)."""
+wishlist items (DT-19), item questions (DT-20) and shopping cart lines (DT-21)."""
 
 from django import forms
 from django.contrib import admin
@@ -13,6 +13,7 @@ from django.utils.text import Truncator
 from catalog.exceptions import ANSWER_TEXT_ERROR
 from catalog.models import (
     ANSWER_TEXT_MAX_LENGTH,
+    CartItem,
     Category,
     Item,
     Question,
@@ -95,6 +96,18 @@ class WishlistItemAdmin(admin.ModelAdmin):
     search_fields = ("user__email", "item__name")
     list_select_related = ("user", "item")
     raw_id_fields = ("user", "item")
+
+
+@admin.register(CartItem)
+class CartItemAdmin(admin.ModelAdmin):
+    """Staff view of shoppers' carts: search by user email / item name (DT-21)."""
+
+    list_display = ("user", "item", "quantity", "updated_at")
+    list_filter = ("updated_at",)
+    search_fields = ("user__email", "item__name")
+    list_select_related = ("user", "item")
+    raw_id_fields = ("user", "item")
+    readonly_fields = ("created_at", "updated_at")
 
 
 class AnsweredListFilter(admin.SimpleListFilter):

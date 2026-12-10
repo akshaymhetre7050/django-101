@@ -269,6 +269,39 @@ code {
   padding: 0.35rem 0.8rem;
 }
 
+/* Shopping cart (DT-21) */
+.cart-form {
+  margin-top: 1rem;
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.cart-table td form {
+  margin: 0;
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.cart-table input[type="number"] {
+  width: 4.5rem;
+}
+
+.cart-table .button {
+  padding: 0.35rem 0.8rem;
+}
+
+.cart-grand-total {
+  font-weight: 700;
+}
+
+.cart-actions {
+  margin-top: 1rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
 /* Item questions & answers (DT-20) */
 .question-ask {
   margin-bottom: 1rem;

@@ -19,7 +19,7 @@ from catalog.forms import (
     ReviewForm,
     UserRegistrationForm,
 )
-from catalog.models import Item
+from catalog.models import CART_QUANTITY_MAX, CART_QUANTITY_MIN, Item
 from catalog.question_services import QuestionService
 from catalog.review_services import ReviewService
 from catalog.services import ItemService
@@ -94,8 +94,9 @@ class ItemDetailView(DetailView):
         return Item.objects.select_related("category")
 
     def get_context_data(self, **kwargs: object) -> dict[str, object]:
-        """Add the logged-in user's review, a review form (create or edit), wishlist flag
-        and the item's questions with the ask / answer forms (DT-20)."""
+        """Add the logged-in user's review, a review form (create or edit), wishlist flag,
+        the item's questions with the ask / answer forms (DT-20) and the cart quantity
+        choices (DT-21)."""
         context = super().get_context_data(**kwargs)
         if self.request.user.is_authenticated:
             user_review = ReviewService.get_user_review(self.object.pk, self.request.user.pk)
@@ -104,6 +105,7 @@ class ItemDetailView(DetailView):
             context["in_wishlist"] = WishlistService.is_in_wishlist(
                 self.request.user.pk, self.object.pk
             )
+            context["cart_quantity_choices"] = range(CART_QUANTITY_MIN, CART_QUANTITY_MAX + 1)
         self._add_question_context(context)
         return context
 

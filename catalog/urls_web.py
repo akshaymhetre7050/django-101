@@ -11,6 +11,13 @@ from catalog.web_views import (
     ShopLogoutView,
     ShopRegisterView,
 )
+from catalog.web_views_cart import (
+    CartAddView,
+    CartClearView,
+    CartRemoveView,
+    CartUpdateView,
+    CartView,
+)
 from catalog.web_views_questions import (
     MyQuestionsView,
     QuestionAnswerView,
@@ -35,6 +42,11 @@ urlpatterns = [
         name="shop-wishlist-remove",
     ),
     path("wishlist/", WishlistView.as_view(), name="shop-wishlist"),
+    path("cart/", CartView.as_view(), name="shop-cart"),
+    path("cart/add/<int:pk>/", CartAddView.as_view(), name="shop-cart-add"),
+    path("cart/update/<int:pk>/", CartUpdateView.as_view(), name="shop-cart-update"),
+    path("cart/remove/<int:pk>/", CartRemoveView.as_view(), name="shop-cart-remove"),
+    path("cart/clear/", CartClearView.as_view(), name="shop-cart-clear"),
     path(
         "items/<int:pk>/questions/new/",
         QuestionCreateView.as_view(),
