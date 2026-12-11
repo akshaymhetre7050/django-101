@@ -18,6 +18,12 @@ from catalog.web_views_cart import (
     CartUpdateView,
     CartView,
 )
+from catalog.web_views_compare import (
+    CompareAddView,
+    CompareClearView,
+    CompareRemoveView,
+    CompareView,
+)
 from catalog.web_views_questions import (
     MyQuestionsView,
     QuestionAnswerView,
@@ -47,6 +53,10 @@ urlpatterns = [
     path("cart/update/<int:pk>/", CartUpdateView.as_view(), name="shop-cart-update"),
     path("cart/remove/<int:pk>/", CartRemoveView.as_view(), name="shop-cart-remove"),
     path("cart/clear/", CartClearView.as_view(), name="shop-cart-clear"),
+    path("compare/", CompareView.as_view(), name="shop-compare"),
+    path("compare/add/<int:pk>/", CompareAddView.as_view(), name="shop-compare-add"),
+    path("compare/remove/<int:pk>/", CompareRemoveView.as_view(), name="shop-compare-remove"),
+    path("compare/clear/", CompareClearView.as_view(), name="shop-compare-clear"),
     path(
         "items/<int:pk>/questions/new/",
         QuestionCreateView.as_view(),

@@ -1,4 +1,5 @@
-"""Catalog models: categories, items, item reviews, wishlists, item questions and shopping carts."""
+"""Catalog models: categories, items, item reviews, wishlists, item questions,
+shopping carts and item comparisons."""
 
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
@@ -22,6 +23,9 @@ ANSWER_TEXT_MAX_LENGTH = 1000
 # Cart line quantity bounds (DT-21); shared by CartQuantityForm, CartService and the DB constraint.
 CART_QUANTITY_MIN = 1
 CART_QUANTITY_MAX = 10
+
+# Maximum number of items in one shopper's comparison (DT-22); enforced by CompareService.
+COMPARE_MAX_ITEMS = 4
 
 
 class Category(models.Model):
@@ -226,3 +230,30 @@ class CartItem(models.Model):
 
     def __str__(self) -> str:
         return f"CartItem({self.quantity} x item {self.item_id}) of user {self.user_id}"
+
+
+class CompareItem(models.Model):
+    """One item in a shopper's side-by-side comparison (DT-22).
+
+    Integrity rules are enforced at the database level:
+
+    - one row per user per item (``uniq_compare_user_item``);
+    - deleting the item or the user deletes their comparison rows (``CASCADE``).
+
+    At most ``COMPARE_MAX_ITEMS`` rows per user is a service rule (CompareService).
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="compare_items"
+    )
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="compare_items")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "item"], name="uniq_compare_user_item"),
+        ]
+
+    def __str__(self) -> str:
+        return f"CompareItem(item {self.item_id}) of user {self.user_id}"

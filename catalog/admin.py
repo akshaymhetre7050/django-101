@@ -1,5 +1,6 @@
 """Django Admin registration for the catalog app: categories, items, reviews (DT-4),
-wishlist items (DT-19), item questions (DT-20) and shopping cart lines (DT-21)."""
+wishlist items (DT-19), item questions (DT-20), shopping cart lines (DT-21) and item
+comparisons (DT-22)."""
 
 from django import forms
 from django.contrib import admin
@@ -15,6 +16,7 @@ from catalog.models import (
     ANSWER_TEXT_MAX_LENGTH,
     CartItem,
     Category,
+    CompareItem,
     Item,
     Question,
     Review,
@@ -108,6 +110,19 @@ class CartItemAdmin(admin.ModelAdmin):
     list_select_related = ("user", "item")
     raw_id_fields = ("user", "item")
     readonly_fields = ("created_at", "updated_at")
+
+
+@admin.register(CompareItem)
+class CompareItemAdmin(admin.ModelAdmin):
+    """Staff view of shoppers' comparisons: filter by date, search by user email / item name
+    (DT-22)."""
+
+    list_display = ("user", "item", "created_at")
+    list_filter = ("created_at",)
+    search_fields = ("user__email", "item__name")
+    list_select_related = ("user", "item")
+    raw_id_fields = ("user", "item")
+    readonly_fields = ("created_at",)
 
 
 class AnsweredListFilter(admin.SimpleListFilter):

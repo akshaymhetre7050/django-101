@@ -32,6 +32,7 @@
           <th>Name</th>
           <th>Category</th>
           <th>Price</th>
+          {% if user.is_authenticated %}<th>Compare</th>{% endif %}
         </tr>
       </thead>
       <tbody>
@@ -40,6 +41,15 @@
             <td><a href="{% url 'shop-item-detail' item.pk %}">{{ item.name }}</a></td>
             <td>{{ item.category.name|default:"—" }}</td>
             <td>${{ item.price }}</td>
+            {% if user.is_authenticated %}
+              <td class="item-compare-cell">
+                <form method="post" action="{% if item.pk in compare_item_ids %}{% url 'shop-compare-remove' item.pk %}{% else %}{% url 'shop-compare-add' item.pk %}{% endif %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button type="submit" class="button{% if item.pk in compare_item_ids %} secondary{% endif %}">{% if item.pk in compare_item_ids %}In compare - remove{% else %}Add to compare{% endif %}</button>
+                </form>
+              </td>
+            {% endif %}
           </tr>
         {% endfor %}
       </tbody>

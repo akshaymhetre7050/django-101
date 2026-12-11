@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Compare items{% endblock %}
+
+{% block content %}
+
+<section class="panel">
+  <h1>Compare items</h1>
+  <p class="muted">{{ comparison.count }} of {{ compare_max }} items</p>
+
+  {% if comparison.rows %}
+
+    <table class="compare-table">
+      <thead>
+        <tr>
+          <th scope="col">Item</th>
+          {% for row in comparison.rows %}
+            <th scope="col">
+              <a href="{% url 'shop-item-detail' row.item.pk %}">{{ row.item.name }}</a>
+              <form method="post" action="{% url 'shop-compare-remove' row.item.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'shop-compare' %}">
+                <button type="submit" class="button secondary">Remove</button>
+              </form>
+            </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Price</th>
+          {% for row in comparison.rows %}
+            <td{% if row.is_lowest_price %} class="is-best"{% endif %}>${{ row.item.price|floatformat:2 }}{% if row.is_lowest_price %}<span class="badge best-badge">Lowest price</span>{% endif %}</td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <th scope="row">Category</th>
+          {% for row in comparison.rows %}
+            <td>{{ row.item.category.name|default:"-" }}</td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <th scope="row">Rating</th>
+          {% for row in comparison.rows %}
+            <td{% if row.is_highest_rating %} class="is-best"{% endif %}>{% if row.avg_rating is not None %}{{ row.avg_rating }} / 5{% else %}No reviews{% endif %}{% if row.is_highest_rating %}<span class="badge best-badge">Top rated</span>{% endif %}</td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <th scope="row">Reviews</th>
+          {% for row in comparison.rows %}
+            <td>{{ row.review_count }}</td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <th scope="row">Answered questions</th>
+          {% for row in comparison.rows %}
+            <td>{{ row.answered_question_count }}</td>
+          {% endfor %}
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="compare-actions">
+      <form method="post" action="{% url 'shop-compare-clear' %}">
+        {% csrf_token %}
+        <button type="submit" class="button secondary">Clear comparison</button>
+      </form>
+    </div>
+
+  {% else %}
+
+    <p class="muted">Your comparison is empty.</p>
+    <a class="button" href="{% url 'shop-item-list' %}">Browse items</a>
+
+  {% endif %}
+
+</section>
+
+{% endblock %}

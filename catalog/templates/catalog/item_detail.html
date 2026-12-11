@@ -17,6 +17,11 @@
       <input type="hidden" name="next" value="{{ request.path }}">
       <button type="submit" class="button{% if in_wishlist %} secondary{% endif %}">{% if in_wishlist %}Remove from wishlist{% else %}Add to wishlist{% endif %}</button>
     </form>
+    <form method="post" class="compare-form" action="{% if in_compare %}{% url 'shop-compare-remove' item.pk %}{% else %}{% url 'shop-compare-add' item.pk %}{% endif %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button type="submit" class="button{% if in_compare %} secondary{% endif %}">{% if in_compare %}In compare - remove{% else %}Add to compare{% endif %}</button>
+    </form>
     <form method="post" class="cart-form" action="{% url 'shop-cart-add' item.pk %}">
       {% csrf_token %}
       <label for="cart-quantity">Quantity</label>

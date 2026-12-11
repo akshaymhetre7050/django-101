@@ -71,6 +71,10 @@ path("shop/", include("catalog.urls_web")),
 | `/shop/cart/update/<id>/` | `CartUpdateView` | Session login, POST | Change a line's quantity |
 | `/shop/cart/remove/<id>/` | `CartRemoveView` | Session login, POST | Remove a line from the cart |
 | `/shop/cart/clear/` | `CartClearView` | Session login, POST | Empty the cart |
+| `/shop/compare/` | `CompareView` | Session login | "Compare items" page (up to 4 items side by side) |
+| `/shop/compare/add/<id>/` | `CompareAddView` | Session login, POST | Add item to comparison |
+| `/shop/compare/remove/<id>/` | `CompareRemoveView` | Session login, POST | Remove item from comparison |
+| `/shop/compare/clear/` | `CompareClearView` | Session login, POST | Empty the comparison |
 | `/shop/items/<id>/questions/new/` | `QuestionCreateView` | Session login, POST | Ask a question about an item |
 | `/shop/questions/<id>/answer/` | `QuestionAnswerView` | Staff (`is_staff`), POST | Answer a question |
 | `/shop/questions/<id>/delete/` | `QuestionDeleteView` | Author, POST | Delete own question (unanswered only) |
@@ -79,7 +83,7 @@ path("shop/", include("catalog.urls_web")),
 | `/shop/login/` | `ShopLoginView` | Public | Session login |
 | `/shop/logout/` | `ShopLogoutView` | POST | End session |
 
-Route names (for `{% url %}`): `shop-home`, `shop-item-list`, `shop-item-detail`, `shop-item-create`, `shop-review-create`, `shop-review-edit`, `shop-review-delete`, `shop-wishlist`, `shop-wishlist-add`, `shop-wishlist-remove`, `shop-cart`, `shop-cart-add`, `shop-cart-update`, `shop-cart-remove`, `shop-cart-clear`, `shop-question-create`, `shop-my-questions`, `shop-question-answer`, `shop-question-delete`, `shop-register`, `shop-login`, `shop-logout`.
+Route names (for `{% url %}`): `shop-home`, `shop-item-list`, `shop-item-detail`, `shop-item-create`, `shop-review-create`, `shop-review-edit`, `shop-review-delete`, `shop-wishlist`, `shop-wishlist-add`, `shop-wishlist-remove`, `shop-cart`, `shop-cart-add`, `shop-cart-update`, `shop-cart-remove`, `shop-cart-clear`, `shop-compare`, `shop-compare-add`, `shop-compare-remove`, `shop-compare-clear`, `shop-question-create`, `shop-my-questions`, `shop-question-answer`, `shop-question-delete`, `shop-register`, `shop-login`, `shop-logout`.
 
 ---
 
@@ -97,7 +101,9 @@ django-101/
 │   ├── wishlist_services.py      # Wishlist business logic
 │   ├── web_views_cart.py         # Shop cart views (page / add / update / remove / clear)
 │   ├── cart_services.py          # Cart business logic
-│   ├── context_processors.py     # Navbar "Cart (n)" count
+│   ├── web_views_compare.py      # Shop comparison views (page / add / remove / clear)
+│   ├── compare_services.py       # Comparison business logic
+│   ├── context_processors.py     # Navbar "Cart (n)" / "Compare (n)" counts
 │   ├── web_views_questions.py    # Shop question views (ask / answer / delete / mine)
 │   ├── question_services.py      # Question & answer business logic
 │   ├── forms.py                  # HTML forms
@@ -110,6 +116,7 @@ django-101/
 │       ├── item_form.html
 │       ├── wishlist.html
 │       ├── cart.html
+│       ├── compare.html
 │       ├── _questions.html
 │       ├── my_questions.html
 │       ├── login.html
@@ -145,7 +152,7 @@ Example from the item list — loop over queryset in HTML:
 
 ### 2. Views (`catalog/web_views.py`)
 
-Class-based views map URLs to template + logic. The review views (`ReviewCreateView`, `ReviewUpdateView`, `ReviewDeleteView`) live in `catalog/web_views_reviews.py`. The wishlist views (`WishlistView`, `WishlistAddView`, `WishlistRemoveView`) live in `catalog/web_views_wishlist.py` and call `WishlistService`; add / remove are POST-only and accept a safe local `next` URL. The cart views (DT-21) live in `catalog/web_views_cart.py` and call `CartService`: the cart is per user, quantity per line is 1..10 (`CART_QUANTITY_MIN` / `CART_QUANTITY_MAX`), adding an item again increments its line (above 10 is an error message, not a cap), totals use `Decimal` with 2 decimals, and a line that is not in your own cart (or an unknown item) gives 404; change views are POST-only and CSRF protected, anonymous users are sent to login. navbar `Cart (n)` (sum of quantities) comes from `catalog.context_processors.cart`, lazily evaluated (one aggregate query only when rendered); cart page runs a constant number of queries (one for lines). question views (DT-20) live in `catalog/web_views_questions.py` and call `QuestionService`: `QuestionCreateView` re-renders the item page with inline errors when the text is invalid; answering is staff-only (non-staff get 403, an already answered question redirects with an error message instead of an error page); only the author can delete a question and only while it is unanswered (others get 403). The item page shows questions newest first, `QUESTIONS_PAGE_SIZE` (10) per page via `?questions_page=`, and My questions paginates via `?page=`; both run a constant number of queries (count + page, `select_related`). The admin rejects over-long answers and non-staff answerers.
+Class-based views map URLs to template + logic. The review views (`ReviewCreateView`, `ReviewUpdateView`, `ReviewDeleteView`) live in `catalog/web_views_reviews.py`. The wishlist views (`WishlistView`, `WishlistAddView`, `WishlistRemoveView`) live in `catalog/web_views_wishlist.py` and call `WishlistService`; add / remove are POST-only and accept a safe local `next` URL. The cart views (DT-21) live in `catalog/web_views_cart.py` and call `CartService`: the cart is per user, quantity per line is 1..10 (`CART_QUANTITY_MIN` / `CART_QUANTITY_MAX`), adding an item again increments its line (above 10 is an error message, not a cap), totals use `Decimal` with 2 decimals, and a line that is not in your own cart (or an unknown item) gives 404; change views are POST-only and CSRF protected, anonymous users are sent to login. navbar `Cart (n)` (sum of quantities) comes from `catalog.context_processors.cart`, lazily evaluated (one aggregate query only when rendered); cart page runs a constant number of queries (one for lines). comparison views (DT-22) live in `catalog/web_views_compare.py` and call `CompareService`: comparison is per user, at most 4 items (`COMPARE_MAX_ITEMS`), adding an item already there gives info message "Already in comparison", a 5th item gives error message "You can compare up to 4 items.", and removing an item not in your own comparison (or an unknown item) gives 404; change views are POST-only and CSRF protected, anonymous users sent to login. navbar `Compare (n)` comes from `catalog.context_processors.compare`, lazily evaluated (one count query). compare page runs constant number queries (one for all rows, with subqueries for rating, review count and answered question count); lowest price and highest average rating are highlighted, every tied item included. question views (DT-20) live in `catalog/web_views_questions.py` and call `QuestionService`: `QuestionCreateView` re-renders the item page with inline errors when the text is invalid; answering is staff-only (non-staff get 403, an already answered question redirects with an error message instead of an error page); only the author can delete a question and only while it is unanswered (others get 403). The item page shows questions newest first, `QUESTIONS_PAGE_SIZE` (10) per page via `?questions_page=`, and My questions paginates via `?page=`; both run a constant number of queries (count + page, `select_related`). The admin rejects over-long answers and non-staff answerers.
 
 | View | Base class | Role |
 |------|------------|------|
@@ -261,6 +268,7 @@ Shop pages are covered in **`tests/test_shop.py`** (pytest-django `Client`, not 
 - Duplicate email shows form error
 - Wishlist (DT-19): `tests/test_shop_wishlist.py` (add / remove / list pages, auth, CSRF, `next`, query budget, admin) and `tests/test_wishlist_services.py` (service, constraint, cascades)
 - Cart (DT-21): `tests/test_shop_cart.py` (add / update / remove / clear pages, auth, CSRF, 405, 404 for other users, navbar count, query budget, admin, API unchanged) and `tests/test_cart_services.py` (service, totals, constraints, cascades)
+- Comparison (DT-22): `tests/test_shop_compare.py` (add / remove / clear pages, limit, highlights, auth, CSRF, 405, 404 other users, navbar count, query budget, admin, API unchanged) and `tests/test_compare_services.py` (service, rounding, highlights, constraints, cascades, query counts)
 - Questions & answers (DT-20): `tests/test_shop_questions.py` (ask / answer / delete / my-questions pages, pagination, permissions, auth, CSRF, 405, query budget, admin) and `tests/test_question_services.py` (service, constraint, cascades)
 
 ```bash

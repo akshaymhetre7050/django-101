@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -14,6 +15,12 @@ User = get_user_model()
 @pytest.fixture(autouse=True)
 def _enable_db(db):
     """Enable database access for all tests."""
+
+
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    """Reset the cache (DRF throttle history) so tests do not exhaust each other's rate limits."""
+    cache.clear()
 
 
 @pytest.fixture(autouse=True)

@@ -10,6 +10,7 @@ from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, DetailView, FormView, ListView, TemplateView
 
+from catalog.compare_services import CompareService
 from catalog.forms import (
     AnswerForm,
     EmailAuthenticationForm,
@@ -76,10 +77,15 @@ class ItemListView(ListView):
         self.filter_form = form
         return rows
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: object) -> dict[str, object]:
+        """Add the filter form, the total count and, for logged-in users, the ids of the
+        items in their comparison (DT-22: one query for the per-row compare toggle, no N+1).
+        """
         context = super().get_context_data(**kwargs)
         context["filter_form"] = getattr(self, "filter_form", ItemFilterForm())
         context["total_count"] = getattr(self, "total_count", 0)
+        if self.request.user.is_authenticated:
+            context["compare_item_ids"] = CompareService.get_item_ids(self.request.user.pk)
         return context
 
 
@@ -95,8 +101,8 @@ class ItemDetailView(DetailView):
 
     def get_context_data(self, **kwargs: object) -> dict[str, object]:
         """Add the logged-in user's review, a review form (create or edit), wishlist flag,
-        the item's questions with the ask / answer forms (DT-20) and the cart quantity
-        choices (DT-21)."""
+        the item's questions with the ask / answer forms (DT-20), the cart quantity
+        choices (DT-21) and the compare flag (DT-22)."""
         context = super().get_context_data(**kwargs)
         if self.request.user.is_authenticated:
             user_review = ReviewService.get_user_review(self.object.pk, self.request.user.pk)
@@ -106,6 +112,9 @@ class ItemDetailView(DetailView):
                 self.request.user.pk, self.object.pk
             )
             context["cart_quantity_choices"] = range(CART_QUANTITY_MIN, CART_QUANTITY_MAX + 1)
+            context["in_compare"] = CompareService.is_in_comparison(
+                self.request.user.pk, self.object.pk
+            )
         self._add_question_context(context)
         return context
 

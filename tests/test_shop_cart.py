@@ -255,12 +255,12 @@ def test_navbar_shows_cart_count(logged_in_client, shopper, item):
 
 @pytest.mark.parametrize("count", [1, 5])
 def test_cart_page_query_budget(logged_in_client, shopper, count, django_assert_max_num_queries):
-    """AC7: the cart page has no N+1 (session, user, lines, navbar wishlist count)."""
+    """AC7: the cart page has no N+1 (session, user, lines, navbar wishlist count, navbar compare count DT-22)."""
     for i in range(count):
         entry = Item.objects.create(name=f"Item {i}", price=Decimal("1.00"))
         CartItem.objects.create(user=shopper, item=entry, quantity=2)
 
-    with django_assert_max_num_queries(4):
+    with django_assert_max_num_queries(5):
         response = logged_in_client.get(CART_URL)
 
     assert response.status_code == 200

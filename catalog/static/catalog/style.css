@@ -302,6 +302,49 @@ code {
   gap: 0.5rem;
 }
 
+/* Item comparison (DT-22) */
+.compare-form {
+  margin-top: 1rem;
+}
+
+.compare-table th,
+.compare-table td {
+  vertical-align: top;
+}
+
+.compare-table thead th form {
+  margin: 0.4rem 0 0;
+}
+
+.compare-table .button {
+  padding: 0.35rem 0.8rem;
+}
+
+.compare-table td.is-best {
+  background: #ecfdf3;
+  font-weight: 700;
+}
+
+.best-badge {
+  margin-left: 0.4rem;
+  background: var(--success);
+  color: #fff;
+}
+
+.compare-actions {
+  margin-top: 1rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.item-compare-cell form {
+  margin: 0;
+}
+
+.item-compare-cell .button {
+  padding: 0.35rem 0.8rem;
+}
+
 /* Item questions & answers (DT-20) */
 .question-ask {
   margin-bottom: 1rem;

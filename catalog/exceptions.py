@@ -6,6 +6,7 @@ from catalog.models import (
     ANSWER_TEXT_MAX_LENGTH,
     CART_QUANTITY_MAX,
     CART_QUANTITY_MIN,
+    COMPARE_MAX_ITEMS,
     QUESTION_TEXT_MAX_LENGTH,
     QUESTION_TEXT_MIN_LENGTH,
     RATING_MAX,
@@ -21,6 +22,11 @@ ANSWER_TEXT_ERROR = f"Answer must be 1-{ANSWER_TEXT_MAX_LENGTH} characters"
 CART_QUANTITY_ERROR = (
     f"Quantity must be a whole number from {CART_QUANTITY_MIN} to {CART_QUANTITY_MAX}."
 )
+
+# Shown when an add would exceed COMPARE_MAX_ITEMS items in a comparison (DT-22).
+COMPARE_LIMIT_ERROR = f"You can compare up to {COMPARE_MAX_ITEMS} items."
+# Shown when the item is already in the shopper's comparison (DT-22).
+COMPARE_ITEM_EXISTS_MESSAGE = "Already in comparison."
 
 
 class ItemNotFoundError(APIException):
@@ -124,6 +130,30 @@ class InvalidCartQuantityError(APIException):
     status_code = 422
     default_detail = CART_QUANTITY_ERROR
     default_code = "INVALID_CART_QUANTITY"
+
+
+class CompareItemExistsError(APIException):
+    """The item is already in the user's comparison."""
+
+    status_code = 409
+    default_detail = COMPARE_ITEM_EXISTS_MESSAGE
+    default_code = "COMPARE_ITEM_EXISTS"
+
+
+class CompareItemNotFoundError(APIException):
+    """The item is not in the user's comparison."""
+
+    status_code = 404
+    default_detail = "Item is not in your comparison"
+    default_code = "COMPARE_ITEM_NOT_FOUND"
+
+
+class CompareLimitError(APIException):
+    """The comparison already holds COMPARE_MAX_ITEMS items."""
+
+    status_code = 409
+    default_detail = COMPARE_LIMIT_ERROR
+    default_code = "COMPARE_LIMIT_REACHED"
 
 
 class QuestionNotFoundError(APIException):

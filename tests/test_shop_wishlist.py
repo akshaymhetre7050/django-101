@@ -212,13 +212,13 @@ def test_nav_shows_wishlist_count(logged_in_client, shopper, item):
 def test_wishlist_page_query_budget(
     logged_in_client, shopper, count, django_assert_max_num_queries
 ):
-    """AC9: at most 4 queries regardless of the number of items (3 + the navbar cart count, DT-21)."""
+    """AC9: at most 5 queries regardless of the number of items (3 + the navbar cart count, DT-21, + the navbar compare count, DT-22)."""
     category = Category.objects.create(name="Tools")
     for i in range(count):
         entry = Item.objects.create(name=f"Item {i}", price=Decimal("1.00"), category=category)
         WishlistItem.objects.create(user=shopper, item=entry)
 
-    with django_assert_max_num_queries(4):
+    with django_assert_max_num_queries(5):
         response = logged_in_client.get(WISHLIST_URL)
 
     assert response.status_code == 200
