@@ -1,0 +1,58 @@
+<section class="panel" id="questions">
+  <h2>Questions &amp; answers</h2>
+  {% if user.is_authenticated %}
+    <div class="question-ask">
+      {% url 'shop-question-create' item.pk as question_action %}
+      {% include "catalog/_review_form.html" with form=question_form action=question_action submit_label="Ask question" %}
+    </div>
+  {% else %}
+    <p class="muted"><a href="{% url 'shop-login' %}?next={{ request.path|urlencode }}">Log in to ask a question</a></p>
+  {% endif %}
+  {% if questions %}
+    <p class="muted">{{ questions.paginator.count }} questions · page {{ questions.number }} of {{ questions.paginator.num_pages }}</p>
+    <ol class="question-list">
+      {% for q in questions %}
+        <li class="question" id="question-{{ q.pk }}">
+          <p class="question-text">{{ q.text }}</p>
+          <p class="question-meta">Asked by {{ q.author_name }} on {{ q.created_at|date:"M j, Y" }}</p>
+          {% if q.is_answered %}
+            <div class="answer">
+              <p>{{ q.answer|linebreaksbr }}</p>
+              <p class="question-meta">Answered by {{ q.answerer_name }} on {{ q.answered_at|date:"M j, Y" }}</p>
+            </div>
+          {% else %}
+            <span class="badge badge-awaiting">Awaiting answer</span>
+            {% if user.is_staff %}
+              <form method="post" class="answer-form" action="{% url 'shop-question-answer' q.pk %}">
+                {% csrf_token %}
+                <label for="answer-text-{{ q.pk }}">{{ answer_form.text.label }}</label>
+                <textarea name="text" id="answer-text-{{ q.pk }}" rows="3" maxlength="{{ answer_form.fields.text.max_length }}" required></textarea>
+                <div class="actions">
+                  <button type="submit" class="button">Post answer</button>
+                </div>
+              </form>
+            {% endif %}
+            {% if user.pk == q.author_id %}
+              <form method="post" action="{% url 'shop-question-delete' q.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="button secondary">Delete question</button>
+              </form>
+            {% endif %}
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+    {% if questions.has_other_pages %}
+      <nav class="pagination">
+        {% if questions.has_previous %}
+          <a href="?{{ questions_page_param }}={{ questions.previous_page_number }}#questions">← Previous</a>
+        {% endif %}
+        {% if questions.has_next %}
+          <a href="?{{ questions_page_param }}={{ questions.next_page_number }}#questions">Next →</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  {% else %}
+    <p class="muted">No questions yet. Be the first to ask.</p>
+  {% endif %}
+</section>
